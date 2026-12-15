@@ -1,0 +1,54 @@
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#06131d;color:#eaf3ff}
+*{box-sizing:border-box}body{margin:0;min-width:0}button,input,select{font:inherit}button{cursor:pointer;color:inherit}button:disabled{opacity:.5;cursor:default}
+.nav{display:flex;align-items:center;gap:6px;padding:5px 10px;background:#0b1c28;border-bottom:1px solid #315268;flex-wrap:wrap}
+.nav button{border:1px solid transparent;background:transparent;padding:8px 13px;border-radius:6px;color:#b9d1e1;font-weight:600}.nav button[aria-current]{background:#12384b;border-color:#427489;color:#effaff}.nav #connection{margin-left:auto;font-size:12px;color:#80dfa6}.nav #connection.off{color:#ffb071}
+.page{border-radius:14px;padding:8px;min-width:0;overflow:hidden}.installation{background:color-mix(in srgb,#0a1623 calc(var(--wp-dashboard-brightness,1)*100%),black)}.details{background:#101827;padding:12px 12px 2px}
+.scroll{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}
+#installation-drawing,#details-drawing{width:100%;min-width:0;overflow:visible}
+.quickbar{width:96.65%;margin:5px auto 0;border:1px solid #52758b;border-radius:15px;padding:6px clamp(5px,6vw,105px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,2.4vw,36px);background:radial-gradient(ellipse at 50% 100%,rgba(24,118,184,.22),transparent 72%),linear-gradient(180deg,#133044,#091c29 48%,#0a1e2d);box-shadow:inset 0 1px 1px rgba(170,225,255,.16),inset 0 -2px 6px rgba(18,122,202,.13);filter:brightness(var(--wp-dashboard-brightness,1));transition:filter .45s ease}
+.quick-btn{min-width:0;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;text-align:center;border-radius:12px;box-shadow:inset 0 1px 1px rgba(147,221,255,.3),inset 0 -3px 8px rgba(27,156,246,.36),0 0 8px rgba(19,113,190,.18);padding:3px 8px;height:47px;background:radial-gradient(ellipse at 50% 105%,rgba(25,150,238,.32),transparent 75%),linear-gradient(180deg,#123b57,#0a1d2b 48%,#0c2940 85%,#154668);border:1px solid #397492}
+.quick-btn .icon{width:34px;height:34px;display:grid;place-items:center;overflow:hidden}.quick-btn .icon svg{width:26px;height:26px;fill:currentColor;filter:drop-shadow(0 0 5px currentColor)}.quick-btn .icon img{max-width:100%;max-height:34px;object-fit:contain}.quick-btn .name{display:block;color:#dceafa;font-size:clamp(10px,1.3vw,16px)}.quick-btn .label{display:block;color:#a1d7ff;font-size:11px;font-weight:bold}.quick-btn.music .label{font-size:clamp(11px,1.3vw,16px);font-weight:500}
+.details-canvas{position:relative;min-width:1100px;width:100%;container-type:inline-size}.detail-quickbar{position:absolute;inset:0;pointer-events:none}.detail-quickbar button{pointer-events:auto;position:absolute;top:88.2%;height:clamp(58px,5.128cqw,100px);z-index:5;width:9%;min-width:105px}.detail-quickbar #detail-verkeer{left:6.7%;width:10%;min-width:108px}.detail-quickbar #detail-muziek{left:17.315%}.detail-quickbar #detail-woonkamerlicht{left:26.93%}
+dialog{max-width:min(760px,95vw);max-height:90vh;width:100%;border:1px solid #50768b;border-radius:16px;background:linear-gradient(180deg,#123548,#0a1c2a);color:#eaf3ff;padding:0;box-shadow:0 12px 60px #000b}dialog::backdrop{background:#0009}dialog header{display:flex;align-items:center;justify-content:space-between;padding:15px;border-bottom:1px solid #315268;gap:10px}dialog h2{margin:0;font-size:19px}dialog header button{border:0;background:transparent;font-size:26px;padding:4px 10px}#modal-content{padding:16px;overflow:auto;max-height:76vh}.controls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.control{padding:10px 14px;border:1px solid #4d819b;border-radius:8px;background:#16384a}.control.active{background:#216557}.range{display:grid;gap:6px;margin:16px 0}.range input{width:100%;accent-color:#5ac8bd}.meta{color:#9cbccc;font-size:13px}.big{font-size:28px;font-weight:bold;color:#ffda92}.history-chart{width:100%;background:#0b202e;border-radius:10px}.history-list{list-style:none;padding:0;margin:10px 0}.history-list li{display:flex;justify-content:space-between;border-top:1px solid #29465a;padding:7px;gap:10px}.state-error{color:#ffad9d}#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:1000;background:#18364b;border:1px solid #649cb4;padding:12px 20px;border-radius:10px;box-shadow:0 3px 15px #0008;max-width:90vw}
+@media(max-width:600px){.page{padding:4px}.quickbar{width:100%;padding:5px;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}.quick-btn{grid-template-columns:25px minmax(0,1fr);padding:3px;height:51px}.quick-btn .icon{width:24px}.quick-btn .icon svg{width:24px}.quick-btn .label{font-size:10px}.quick-btn .name{font-size:10px;overflow-wrap:anywhere}.nav button{padding:7px 8px;font-size:13px}}
+/* Native add-on controls, version 1.0.1 */
+#modal-content [hidden]{display:none!important}.section-heading{font-size:15px;font-weight:bold;color:#dbeaf3;margin-top:22px}
+.media-controls,.light-controls,.radio-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.media-controls .control,.light-controls .control,.radio-buttons .control{min-height:48px;font-weight:bold;background:linear-gradient(180deg,#1d485d,#0c2838);border-color:#53869d;box-shadow:inset 0 1px 5px #8bd1eb15}
+.media-controls .active,.light-controls .active{background:linear-gradient(180deg,#266f5d,#16483f);border-color:#79d3b3;box-shadow:0 0 12px #63d8b333}
+.radio-buttons{grid-template-columns:repeat(3,minmax(0,1fr))}.radio-buttons .control{min-height:62px;font-weight:800}.radio-buttons .joe{color:#8ac8ff}.radio-buttons .sky{color:#f8e262}.radio-buttons .spotify{color:#59e286}
+.traffic-detail{border-bottom:1px solid #294657;padding:8px 0;margin:0;color:#dbeaf3}
+#modal-content select{width:100%;min-height:42px}
+@media(min-width:650px){.media-controls{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#modal-feedback{margin:8px 16px 0;padding:9px 12px;border:1px solid #53869d;border-radius:8px;background:#1a4355;color:#eaf3ff}
+#modal-feedback[hidden]{display:none}
+/* Original station artwork: preserve the logo-only buttons on small screens. */
+.radio-buttons .logo-button{height:76px;min-height:76px;padding:8px;display:flex;align-items:center;justify-content:center;min-width:0}
+.radio-buttons .logo-button img{display:block;max-width:100%;max-height:58px;object-fit:contain}
+.radio-buttons .joe img{width:110px;height:46px}
+.radio-buttons .sky img{width:64px;height:64px}
+.radio-buttons .spotify img{width:44px;height:42px}
+.spotify-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.spotify-search{width:100%;padding:10px 12px;border:1px solid #53869d;border-radius:9px;background:#102e40;color:#eff8ff;margin:8px 0 12px;font:inherit}
+.spotify-list{display:grid;gap:6px}
+.spotify-row{display:flex;align-items:center;gap:10px;border:1px solid #315368;border-radius:10px;background:#122d3e;padding:7px;min-width:0}
+.spotify-row .spotify-open{flex:1;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;min-width:0;color:#eaf3ff;padding:3px;cursor:pointer}
+.spotify-row .spotify-open:disabled{opacity:1;cursor:default}
+.spotify-row img,.spotify-placeholder{height:44px;width:44px;flex:none;border-radius:6px;object-fit:cover;background:#204459;display:grid;place-items:center}
+.spotify-title{min-width:0;overflow-wrap:anywhere;flex:1}
+.spotify-play{flex:none;padding:9px;border-radius:8px;border:1px solid #52a37c;background:#1a5946;color:#e8fff0;cursor:pointer}
+/* Podcasts: local listening history, with status and a manual mark button. */
+.podcast-filters{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.podcast-filters .control{font-size:13px;padding:8px 10px}
+.podcast-filters .active{background:#1b5948;border-color:#76d7ac}
+.podcast-legend{font-size:12px;color:#a6c2d2;margin:5px 0 12px}
+.podcast-status{display:block;font-size:12px;margin-top:4px;font-weight:600;line-height:1.35}
+.podcast-status.completed{color:#7ee5a8}.podcast-status.started{color:#ffd392}.podcast-status.unknown{color:#a6c2d2}
+.spotify-row.podcast-completed{border-color:#387e64}
+.podcast-mark{flex:none;min-width:36px;min-height:36px;border-radius:8px;border:1px solid #536e80;background:#153447;color:#b8d5e4;font-size:19px;cursor:pointer}
+.podcast-mark.marked{border-color:#61c999;background:#1a5442;color:#98f1b6}
+.podcast-mark:disabled{opacity:.5;cursor:default}
+.spotify-external{display:inline-flex;align-items:center;text-decoration:none;color:#b5eddb;min-height:40px}
+.spotify-external[hidden]{display:none!important}
+
+.animations-suspended,.animations-suspended *{animation-play-state:paused!important}

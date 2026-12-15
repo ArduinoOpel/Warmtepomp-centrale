@@ -1,0 +1,141 @@
+WARMTEPOMPCENTRALE 1.0.4.1 — Home Assistant-app (Intel NUC / amd64)
+Gebaseerd op het werkende dashboard 3.0.78.
+
+UPDATE VAN 1.0.4
+Stop de app, vervang de volledige map warmtepompcentrale in /addons,
+herlaad de app-winkel, kies Update en start de app opnieuw.
+Ververs daarna de webinterface volledig. Instellingen blijven behouden.
+
+WIJZIGINGEN 1.0.4.1 — PRESTATIES
+- De onveranderde HTML/SVG-onderdelen blijven staan.
+- Alleen gewijzigde zichtbare eigenschappen worden bijgewerkt; bestaande animaties lopen door.
+- Verborgen pagina’s pauzeren hun animaties. Geen grafische verlaging.
+- Spotify-account en gegevens blijven behouden.
+- DOM-patcher gesimuleerd getest op behoud van nodes, beeld en animaties.
+- Geen prestatiewinst gemeten op Android; echte browsercontrole is in
+  deze ontwikkelomgeving niet beschikbaar. Test op het woonkamerscherm.
+
+WIJZIGINGEN 1.0.4 — ECHTE SPOTIFY-LUISTERSTATUS
+- Leest de luisterpositie en voltooiing rechtstreeks uit het Spotify-account
+  (resume_point.fully_played en resume_position_ms), ook voor andere apparaten.
+- Geen lokale markeringen of geschatte voltooiing meer. Een oude lokale
+  /data/podcast_history.json wordt niet verwijderd, maar niet meer gebruikt.
+- Filters: alle afleveringen, nog niet voltooid en beluisterd.
+- Ontbrekende gegevens worden als onbekend weergegeven; nooit als onbeluisterd.
+- Vernieuwt bij openen, tijdens bladeren en via de knop Luisterstatus vernieuwen.
+- Spotify bepaalt wanneer de voortgang van andere apparaten zichtbaar wordt.
+- De mediabrowser, Sonos-knoppen, logo's, verlichting en verkeer blijven behouden.
+
+EENMALIGE SPOTIFY-KOPPELING
+1. Open https://developer.spotify.com/dashboard en kies de bestaande app
+   die voor jouw Spotify-integratie gebruikt wordt (of maak een app aan).
+   Voor een eigen Spotify-app gelden de actuele Spotify Premium- en
+   toegangseisen. Gebruik hetzelfde Spotify-account als op jouw apparaten.
+2. Open Settings > Edit settings. Voeg onder Redirect URIs exact toe:
+   http://127.0.0.1:8888/callback
+   Laat de bestaande Home Assistant redirect-URI's staan. Sla op.
+3. Kopieer de Client ID (32 tekens). Deel geen Client Secret of token.
+4. Open Warmtepompcentrale > Muziek > Spotify > Spotify-account koppelen.
+   Plak de Client ID en kies Aanmelding voorbereiden.
+5. Open de getoonde Spotify-aanmeldlink in een nieuw tabblad, log in met
+   hetzelfde account en geef toestemming voor het lezen van luisterposities.
+6. Spotify gaat terug naar de lokale URI. Een browserfout op die lokale
+   pagina is normaal. Kopieer de volledige URL uit de adresbalk en plak
+   deze uitsluitend in het koppelscherm van de add-on (niet in een chat).
+   Kies Koppeling voltooien.
+7. Open een podcast. Beluisterde afleveringen krijgen een vinkje; begonnen
+   afleveringen krijgen hun voortgang. De overige bekende afleveringen
+   zijn nog niet beluisterd. Status wordt rechtstreeks bij Spotify opgehaald.
+   Bij een weigering controleer je de redirect-URI, Spotify Premium,
+   app-toegang en toestemming voor het juiste account.
+
+De app gebruikt OAuth PKCE, uitsluitend met user-read-playback-position.
+Geen Client Secret nodig. Tokens staan alleen server-side in
+/data/spotify_account.json (bestand met private toegang). De app vernieuwt
+tokens automatisch. De Spotify-koppeling kan via het scherm worden verwijderd.
+Bewaar de app-backup veilig. De echte aanmelding moet op jouw installatie
+plaatsvinden; de OAuth-flow en statusverwerking zijn lokaal gesimuleerd getest.
+
+WIJZIGINGEN 1.0.2
+- Bronkeuzelijst verwijderd uit het Sonos-venster.
+- De drie oorspronkelijke logo's (JOE, Sky Radio Christmas en Spotify)
+  zijn lokaal opgenomen; de knoppen behouden hun bediening.
+- Spotify-knop opent nu een echte bibliotheekbrowser via de gekoppelde
+  media_player.spotify_mspanjersberg. Mappen, albums en afspeellijsten
+  kunnen worden geopend; gekozen Spotify-items worden via de bestaande
+  Sonos-entiteit afgespeeld. Zoeken filtert de huidige lijst.
+- De bestaande Spotify-integratie moet zijn verbonden en Spotify moet
+  als muziekdienst aan Sonos zijn gekoppeld. Wanneer het uitlezen van
+  Spotify niet lukt, probeert de app de Sonos-mediabrowser.
+- De oorspronkelijke grafische onderdelen en overige bediening zijn
+  ongewijzigd.
+- Getest met gesimuleerde Spotify-bibliotheek en Sonos-serviceaanroepen;
+  de echte Spotify/Sonos-koppeling moet op jouw HA worden getest.
+
+WIJZIGINGEN 1.0.1
+- Woonkamerlicht: eigen aan/uit-knoppen, helderheid en kleurtemperatuur.
+- Sonos: eigen afspeelknoppen, volume, dempen, bronkeuze en radiostations.
+- Verkeer: bestaande TomTom-kaart via de originele Browser Mod-popup in
+  plaats van een losse kaart. Wanneer die niet beschikbaar is, worden de
+  actuele verkeerssensoren getoond en is er een knop voor de kaart.
+- Live terugkoppeling van de bediening en geen terugspringende schuifregelaars.
+- De hoofdtekening en technische details zijn ongewijzigd.
+
+INSTALLATIE
+1. Pak de ZIP uit. Kopieer de volledige map warmtepompcentrale naar de
+   lokale add-ons/app-map van Home Assistant (bijvoorbeeld de Samba-share
+   addons). Het pad wordt /addons/warmtepompcentrale/config.yaml.
+   De losse YAML in deze ZIP is uitsluitend de terugval-/bronversie;
+   die hoeft niet geïnstalleerd te worden.
+2. Open Instellingen > Apps > App-winkel. Kies rechtsboven herladen /
+   controleren op updates en zoek bij de lokale apps naar Warmtepompcentrale.
+3. Installeer de app. De eerste build downloadt Alpine Linux en Python.
+4. Start de app, zet Start bij opstarten aan en kies Toon in zijbalk.
+   Open Warmtepompcentrale via de zijbalk.
+5. Er is geen adres, wachtwoord, API-token of handmatige entiteitskoppeling
+   nodig. De app gebruikt de entiteiten van de originele YAML via HA Ingress.
+   Laat de bestaande YAML voorlopig staan totdat beide pagina's getest zijn.
+
+WAT ZIT ERIN?
+- De originele Installatie (3D-tekening, bovenbalk, achtergrond, leidingen,
+  temperaturen, statussen, actuele vermogens, dagwaarden, kamerthermostaten,
+  draaiende ventilator/pompen, helderheidsregeling, warmte- en wateranimaties).
+- De complete pagina Technische details, inclusief zoom en snelknoppen.
+- Scrollcontainers die niet opnieuw worden opgebouwd bij elke verversing.
+  De originele minimale afbeeldingsbreedte blijft op smalle schermen behouden.
+- Eén gedeelde HA-statusopvraag per seconde zolang een browser de app gebruikt.
+  De app maakt geen eigen metingen en neemt geen regelingen over.
+- Klikbare meetwaarden: indien beschikbaar wordt het originele HA-entiteitsvenster
+  geopend; anders biedt de app geschiedenis (6 uur, 24 uur, 3 of 7 dagen).
+  Lokale terugvalbediening voor gekoppelde thermostaten, nummer en relais.
+- Sonos en woonkamerlicht: originele HA-popup indien beschikbaar, anders
+  ingebouwde bediening met dezelfde entiteiten en radiostations.
+- Verkeer A17: oorspronkelijke vertraging en originele TomTom-kaart via
+  de bestaande HA/HACS-kaart, wanneer HA deze in de app-context kan openen.
+  Als die niet kan laden, blijven vertraging en sensorinformatie beschikbaar.
+  De app bevat geen eigen TomTom API-sleutel of vervangende verkeerskaart.
+- Weersverwachting via HA, klok, lokale graphics en app-pictogram.
+
+VEILIGHEID / WERKING
+- Alleen geauthenticeerde HA Ingress-verbindingen; geen gepubliceerde poort.
+- Het Supervisor-token is uitsluitend server-side en komt niet in de browser.
+- De lokale API staat alleen bekende bedieningen toe; grenzen van thermostaten
+  en nummerentiteiten worden uit HA gelezen.
+- De Daikin-, Arduino-, MQTT-, Recorder- en Sonos-integraties blijven in HA.
+  Bestaande automatiseringen en instellingen worden niet gewijzigd.
+- Bij een HA-verbindingsprobleem toont de app een verbindingsmelding;
+  de laatst ontvangen waarden kunnen nog zichtbaar zijn.
+
+CONTROLE
+- Originele JavaScript-rendering getest met lege en gesimuleerde entiteiten,
+  op beide pagina's en met inactieve/actieve componenten.
+- HTTP-routes, lokale afbeeldingen, historie, statuscache en afgeschermde
+  servicebediening getest met een gesimuleerde HA API.
+- YAML en JavaScript syntaxis gecontroleerd.
+- Niet op jouw NUC of echte HA installatie uitgevoerd; test na installatie
+  de telefoon, de twee pagina's, geschiedenis, TomTom en de bedieningsknoppen.
+
+Bron oorspronkelijke logo’s (uit dashboard 3.0.78):
+JOE: https://commons.wikimedia.org/wiki/File:JOE_Logo_2023.png
+Spotify: https://commons.wikimedia.org/wiki/File:2024_Spotify_logo_without_text.svg
+Sky Radio Christmas: originele ingebedde afbeelding uit de YAML.

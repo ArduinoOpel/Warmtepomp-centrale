@@ -1,0 +1,594 @@
+import {patchMarkup,suspendAnimations} from './patch.js';
+import * as draw from './drawing.js';
+const $=id=>document.getElementById(id);
+const PLAYER='media_player.unnamed_room_unnamed_room', LIGHT='light.woonkamer_woonkamer', TRAFFIC='sensor.route_sitske_verkeersvertraging';
+const states={};
+const trafficPopup={title:'Verkeer Dinteloord - Moerdijk',size:'wide',content:{type:'custom:tomtom-card',layout:'portrait',title:'Dinteloord - Moerdijk',show_area_picker:false,show_map:true,show_list:true,map_traffic:true,map_always:true,map_aspect_ratio:'16:9'}};
+let current='installation', connected=false, loaded=false, polling=false, popupConfig={}, modalGeneration=0, toastTimer, activePointers=new Set(), resumeAt=0, parentOverlay=null, modalRefresh=null;
+const card={installation:$('installation-drawing'),details:$('details-drawing')};
+const fmt=v=>v==null?'—':String(v);
+const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,options={}){
+  const res=await fetch('./api/'+path,{cache:'no-store',...options});
+  let data;try{data=await res.json()}catch{throw Error('Geen geldig antwoord van Home Assistant')}
+  if(!res.ok)throw Error(data.error||'Home Assistant niet bereikbaar');
+  return data;
+}
+const hass={
+  callWS:async req=>{
+    if(req.type==='call_service'&&req.domain==='weather'&&req.service==='get_forecasts'){
+      return {response:await api('forecast?entity='+encodeURIComponent(req.target.entity_id)+'&type='+encodeURIComponent(req.service_data.type))};
+    }
+    throw Error('Niet-ondersteunde aanvraag');
+  }
+};
+function toast(text){
+  const target=$('modal').open?$('modal-feedback'):$('toast');
+  target.textContent=text;target.hidden=false;clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{target.hidden=true},4200)
+}
+async function service(domain,action,entity,data={}){
+  if(!connected){toast('Geen verbinding met Home Assistant');return false}
+  try{await api('service',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Request':'1'},body:JSON.stringify({domain,service:action,entity,data})});toast('Bediening verstuurd');await poll();return true}
+  catch(e){toast(e.message);return false}
+}
+function switchPage(page){
+  current=page;
+  for(const [key,root] of Object.entries(card))suspendAnimations(root,key!==page);
+  $('installation-page').hidden=page!=='installation';
+  $('details-page').hidden=page!=='details';
+  for(const [id,p] of [['nav-install','installation'],['nav-details','details']]){
+    if(page===p)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+  }
+  render(true);
+}
+$('nav-install').addEventListener('click',()=>switchPage('installation'));
+$('nav-details').addEventListener('click',()=>switchPage('details'));
+const icons={
+ verkeer:'<svg viewBox="0 0 24 24"><path d="M7 2h3L8 9h3v3H7L4 22H0L7 2zm7 0h3l7 20h-4l-3-10h-4V9h3l-2-7z"/></svg>',
+ muziek:'<svg viewBox="0 0 24 24"><path d="M9 3v13.5A3.5 3.5 0 1 1 7 13.3V5l14-3v12.5a3.5 3.5 0 1 1-2-3.2V4z"/></svg>',
+ woonkamerlicht:'<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-5 12c.5.5 1 1.5 1 2.5V18h8v-1.5c0-1 .5-2 1-2.5a7 7 0 0 0-5-12zm0 2a5 5 0 0 1 3.6 8.5c-.9.9-1.6 2.3-1.6 3.5h-4c0-1.2-.7-2.6-1.6-3.5A5 5 0 0 1 12 4zM9 19h6v2H9zm1 3h4v1h-4z"/></svg>'
+};
+for(const [prefix,holder] of [['main',$('quickbar')],['detail',$('details-quickbar')]]){
+  for(const key of ['verkeer','muziek','woonkamerlicht']){
+    const b=document.createElement('button');b.type='button';b.id=prefix+'-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
+    b.onclick=()=>openQuick(key);holder.append(b);
+  }
+}
+function refreshQuick(){
+  for(const prefix of ['main','detail']){
+    for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER],['woonkamerlicht',prefix==='main'?'Verlichting woonkamer':'Woonkamerlicht',LIGHT]]){
+      const b=$(prefix+'-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
+      const html=(key==='muziek'?'':'<span class="name">'+safe(name)+'</span>')+'<span class="label">'+safe(label)+'</span>';
+      const words=b.querySelector('.words');if(words.innerHTML!==html)words.innerHTML=html;
+      const ic=b.querySelector('.icon');
+      if(key==='muziek'){const art=draw.musicLogo(states,ent);if(ic.dataset.art!==art){ic.innerHTML=art;ic.dataset.art=art}}
+      else ic.style.color=key==='verkeer'?draw.trafficColor(states,ent):'#ffcf76';
+    }
+  }
+}
+const mainPage=$('installation-page');
+mainPage.addEventListener('pointerdown',()=>{card.installation.__wpAwakeUntil341=Date.now()+60000;mainPage.style.setProperty('--wp-dashboard-brightness','1')},{passive:true,capture:true});
+for(const surface of [card.installation,card.details]){
+  surface.requestUpdate=()=>render(true);
+  surface.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.scroll'))activePointers.add(e.pointerId);
+},{capture:true,passive:true});
+for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{
+  if(activePointers.delete(e.pointerId))resumeAt=Date.now()+250;
+},{capture:true,passive:true});
+window.addEventListener('blur',()=>activePointers.clear());
+function render(force=false){
+  if(document.hidden||!loaded||(!force&&(activePointers.size||Date.now()<resumeAt)))return;
+  const page=card[current], scroll=$(current+'-scroll'), x=scroll.scrollLeft;
+  try{
+    const html=draw[current].call(page,states,hass);
+    // Keep scroll container and quickbar alive across the one-second data redraw.
+    patchMarkup(page,html);
+    if(current==='details'){
+      const svg=page.querySelector('svg');
+      if(svg){const r=svg.getBoundingClientRect();$('details-quickbar').style.width=r.width+'px';$('details-quickbar').style.height=r.height+'px';}
+    }
+    if(Math.abs(scroll.scrollLeft-x)>1)scroll.scrollLeft=x;
+    mainPage.style.setProperty('--wp-dashboard-brightness',draw.brightness.call(card.installation,states));
+    refreshQuick();
+  }catch(e){console.error('Tekening',e);$('connection').textContent='Fout in tekening';$('connection').classList.add('off')}
+}
+async function poll(){
+  if(polling)return;polling=true;
+  try{
+    const data=await api('states');
+    for(const id of Object.keys(states))if(!(id in data.states))delete states[id];
+    Object.assign(states,data.states);
+    loaded=true;connected=data.online;
+    $('connection').textContent=connected?'● Live':'● HA niet bereikbaar';
+    $('connection').classList.toggle('off',!connected);
+    render();
+    if(modalRefresh&&$('modal').open)modalRefresh();
+  }catch(e){connected=false;if(modalRefresh&&$('modal').open)modalRefresh();$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off')}
+  finally{polling=false}
+}
+fetch('./popups.json').then(r=>r.json()).then(data=>popupConfig=data).catch(()=>{});
+poll();setInterval(()=>{if(!document.hidden)poll()},1000);
+document.addEventListener('visibilitychange',()=>{for(const [key,root] of Object.entries(card))suspendAnimations(root,document.hidden||key!==current);if(!document.hidden)poll()});
+let resizeFrame=0;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>render(true))});
+function homeAssistant(){
+  try{
+    if(parent===window)return null;
+    const root=parent.document.querySelector('home-assistant');
+    return root?.hass?{root,win:parent,doc:parent.document,hass:root.hass}:null;
+  }catch{return null}
+}
+function nativeMoreInfo(id){
+  const ha=homeAssistant();
+  if(!ha||!ha.hass.states?.[id])return false;
+  try{ha.root.dispatchEvent(new ha.win.CustomEvent('hass-more-info',{detail:{entityId:id},bubbles:true,composed:true}));return true}catch{return false}
+}
+function closeParent(){
+  if(parentOverlay){parentOverlay.remove();parentOverlay=null}
+}
+window.addEventListener('pagehide',closeParent);
+async function nativeCardPopup(config){
+  const ha=homeAssistant();if(!ha||!config?.content)return false;
+  try{
+    // Use HA's own card renderer to preserve custom TomTom / Sonos / light cards exactly.
+    const tag=config.content.type?.replace(/^custom:/,'');
+    if(config.content.type?.startsWith('custom:')&&!ha.win.customElements.get(tag)){
+      // Load only the already-installed same-origin TomTom resource registered in HA.
+      try{
+        const resources=await ha.hass.callWS({type:'lovelace/resources'});
+        const resource=resources.find(r=>typeof r.url==='string'&&/tomtom/i.test(r.url)&&r.type==='module');
+        if(resource){
+          const url=new URL(resource.url,ha.win.location.origin);
+          if(url.origin===ha.win.location.origin){
+            await new Promise((resolve,reject)=>{
+              const script=ha.doc.createElement('script');script.type='module';script.src=url.href;
+              const timer=setTimeout(()=>reject(Error('TomTom laden duurt te lang')),5000);
+              script.onload=()=>{clearTimeout(timer);resolve()};script.onerror=()=>{clearTimeout(timer);reject(Error('TomTom niet geladen'))};
+              ha.doc.head.append(script);
+            });
+          }
+        }
+      }catch{}
+    }
+    let el;
+    if(config.content.type?.startsWith('custom:')&&ha.win.customElements.get(tag)){
+      el=ha.doc.createElement(tag);el.setConfig(config.content);
+    }else if(typeof ha.win.loadCardHelpers==='function'){
+      const helpers=await ha.win.loadCardHelpers();el=helpers.createCardElement(config.content);
+    }
+    if(!el||el.tagName.toLowerCase()==='hui-error-card')return false;
+    el.hass=ha.hass;
+    closeParent();
+    const backdrop=ha.doc.createElement('div');backdrop.style.cssText='position:fixed;inset:0;z-index:2000;background:#0009;display:grid;place-items:center;padding:12px';
+    const panel=ha.doc.createElement('div');panel.style.cssText='width:min(760px,96vw);max-height:90vh;overflow:auto;background:var(--card-background-color,#142633);color:var(--primary-text-color,#fff);border:1px solid #54798c;border-radius:14px;padding:14px';
+    const heading=ha.doc.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:bold;margin:0 0 12px';
+    const title=ha.doc.createElement('span');title.textContent=config.title;
+    const close=ha.doc.createElement('button');close.textContent='×';close.setAttribute('aria-label','Sluiten');close.style.cssText='font-size:26px;background:none;border:0;color:inherit;cursor:pointer';close.onclick=closeParent;
+    heading.append(title,close);panel.append(heading,el);backdrop.append(panel);backdrop.onclick=e=>{if(e.target===backdrop)closeParent()};
+    ha.doc.body.append(backdrop);parentOverlay=backdrop;
+    for(const delay of [100,500,1200])setTimeout(()=>{if(backdrop.isConnected){el.requestUpdate?.();ha.win.dispatchEvent(new ha.win.Event('resize'))}},delay);
+    const tid=setInterval(()=>{if(!backdrop.isConnected){clearInterval(tid);return}el.hass=ha.root.hass},1000);
+    return true;
+  }catch(e){console.warn('Native HA kaart niet beschikbaar',e);return false}
+}
+function showModal(title){
+  modalRefresh=null;const modal=$('modal');$('modal-feedback').hidden=true;$('modal-title').textContent=title;$('modal-content').replaceChildren();modalGeneration++;
+  if(!modal.open)modal.showModal();return $('modal-content');
+}
+$('close').onclick=()=>$('modal').close();
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').close()});
+$('modal').addEventListener('close',()=>{modalGeneration++;modalRefresh=null});
+function button(text,handler,active=false){
+  const b=document.createElement('button');b.className='control'+(active?' active':'');b.textContent=text;b.onclick=handler;return b
+}
+function line(parent,text,cls='meta'){
+  const p=document.createElement('p');p.className=cls;p.textContent=text;parent.append(p);return p
+}
+function liveRange(parent,label,min,max,value,action){
+  const wrap=document.createElement('label');wrap.className='range';
+  const txt=document.createElement('span'),r=document.createElement('input');
+  r.type='range';r.min=min;r.max=max;r.value=value;
+  let editingUntil=0, dragging=false;
+  const display=()=>txt.textContent=label+': '+r.value;
+  r.addEventListener('pointerdown',()=>dragging=true);
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])r.addEventListener(name,()=>dragging=false);
+  r.oninput=()=>{editingUntil=Date.now()+2300;display()};
+  r.onchange=async()=>{dragging=false;editingUntil=Date.now()+2300;await action(Number(r.value));};
+  display();wrap.append(txt,r);parent.append(wrap);
+  return {update(v,disabled=false){r.disabled=disabled;if(!dragging&&Date.now()>editingUntil&&v!=null){r.value=v;display()}},wrap};
+}
+function entityAvailable(s){return connected&&!!s&&!['unknown','unavailable'].includes(s.state)}
+function translatedState(s){return ({on:'Aan',off:'Uit',playing:'Speelt',paused:'Gepauzeerd',idle:'Gereed',standby:'Stand-by',unavailable:'Niet beschikbaar',unknown:'Onbekend'})[s]||s||'Niet beschikbaar'}
+function setActive(button,active){button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))}
+function browserModPopup(config){
+  const ha=homeAssistant();
+  try{
+    if(!config?.content||typeof ha?.win.browser_mod?.service!=='function')return false;
+    // Run in the browser that opened the add-on; no broadcast server service.
+    const data=ha.win.JSON.parse(JSON.stringify(config));
+    ha.win.browser_mod.service('browser_mod.popup',data);
+    return true;
+  }catch(e){console.warn('Browser Mod popup niet beschikbaar',e);return false}
+}
+function browserModMoreInfo(entity){
+  const ha=homeAssistant();
+  try{
+    if(typeof ha?.win.browser_mod?.service!=='function')return false;
+    ha.win.browser_mod.service('browser_mod.more_info',{entity});
+    return true;
+  }catch{return false}
+}
+async function openQuick(key){
+  // The earlier detached HA tiles did not provide working controls.
+  // Light and music now always use the add-on's own live controls.
+  if(key==='muziek')return music();
+  if(key==='woonkamerlicht')return lights();
+  // For the original TomTom map use a real Browser Mod dialog, never
+  // a manually appended TomTom card outside the HA popup context.
+  if(browserModPopup(popupConfig.verkeer||trafficPopup))return;
+  return traffic();
+}
+function traffic(){
+  const p=showModal('Verkeer Dinteloord - Moerdijk');
+  const status=line(p,'Verkeersgegevens laden…','big');
+  const details=document.createElement('div');p.append(details);
+  const controls=document.createElement('div');controls.className='controls';
+  controls.append(button('Volledige TomTom-kaart',async()=>{
+    if(browserModPopup(popupConfig.verkeer||trafficPopup)){ $('modal').close();return }
+    if(await nativeCardPopup(popupConfig.verkeer||trafficPopup)){$('modal').close();return}
+    toast('De geïnstalleerde TomTom-kaart kan niet worden geopend');
+  }));
+  controls.append(button('Verkeerssensor',()=>{if(nativeMoreInfo(TRAFFIC)){$('modal').close()}else openEntity(TRAFFIC,true)}));p.append(controls);
+  const update=()=>{
+    const s=states[TRAFFIC];status.textContent=entityAvailable(s)?draw.verkeerLabel(states,s):'Verkeersgegevens niet beschikbaar';
+    details.replaceChildren();
+    for(const [id,item] of Object.entries(states)){
+      if(!id.startsWith('sensor.route_sitske_')||id===TRAFFIC)continue;
+      if(['unknown','unavailable'].includes(item.state))continue;
+      line(details,(item.attributes?.friendly_name||id.replace('sensor.route_sitske_','').replace(/_/g,' '))+': '+item.state+' '+(item.attributes?.unit_of_measurement||''),'traffic-detail');
+    }
+    for(const [k,v] of Object.entries(s?.attributes||{})){
+      if(['friendly_name','icon','device_class','state_class','unit_of_measurement'].includes(k))continue;
+      if(typeof v==='number'||typeof v==='string')line(details,k.replace(/_/g,' ')+': '+v,'traffic-detail')
+    }
+    if(s?.last_updated)line(details,'Bijgewerkt: '+localTime(s.last_updated));
+  };
+  modalRefresh=update;update();
+}
+function logoButton(b,name,path,kind){
+  b.classList.add(kind,'logo-button');b.setAttribute('aria-label',name);b.title=name;
+  const image=document.createElement('img');image.src=path;image.alt=name;
+  image.addEventListener('error',()=>{b.replaceChildren(document.createTextNode(name))},{once:true});
+  b.replaceChildren(image);
+}
+function catalogUri(id){
+  if(typeof id!=='string')return null;
+  let value=id;try{value=decodeURIComponent(decodeURIComponent(id))}catch{}
+  const match=value.match(/(?:^|\/)(spotify:(?:track|album|playlist|artist|episode|show):[A-Za-z0-9]{10,64})$/);
+  if(match)return match[1];
+  const url=value.match(/^https:\/\/open\.spotify\.com\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]{10,64})(?:\?.*)?$/);
+  return url?'spotify:'+url[1]+':'+url[2]:null;
+}
+async function browseTree(provider,node){
+  const entity=provider==='spotify'?'media_player.spotify_mspanjersberg':PLAYER;
+  const id=node?.media_content_id||'',type=node?.media_content_type||'';
+  try{
+    return await api('spotify/browse?provider='+provider+'&id='+encodeURIComponent(id)+'&type='+encodeURIComponent(type));
+  }catch(original){
+    // Compatibility with HA versions exposing browse_media through WebSocket only.
+    const ha=homeAssistant();
+    if(!ha?.hass?.callWS)throw original;
+    const cmd={type:'media_player/browse_media',entity_id:entity};
+    if(id&&type){cmd.media_content_id=id;cmd.media_content_type=type}
+    return await ha.hass.callWS(cmd);
+  }
+}
+function spotifyPost(path,data={}){
+  return api('spotify/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-WP-Request':'1'},body:JSON.stringify(data)})
+}
+async function spotifyAccountDialog(){
+  const p=showModal('Spotify-account koppelen'),gen=modalGeneration;
+  const header=document.createElement('div');header.className='controls';header.append(button('← Spotify-bibliotheek',()=>spotifyBrowser()));p.append(header);
+  const state=line(p,'Verbindingsstatus laden…','big');
+  const redirect='http://127.0.0.1:8888/callback';
+  const explanation=line(p,'Koppel eenmalig hetzelfde Spotify-account waarmee je op je andere apparaten luistert. De add-on vraagt alleen toestemming om je luisterpositie te lezen.');
+  line(p,'1. Open je bestaande Spotify-app in het Developer Dashboard (of maak een app aan). Voeg onderstaande redirect-URI toe aan de app-instellingen.');
+  const dashboard=document.createElement('a');dashboard.href='https://developer.spotify.com/dashboard';dashboard.target='_blank';dashboard.rel='noopener noreferrer';dashboard.textContent='Spotify Developer Dashboard openen';dashboard.className='control spotify-external';p.append(dashboard);
+  const code=document.createElement('input');code.type='text';code.readOnly=true;code.value=redirect;code.className='spotify-search';code.setAttribute('aria-label','Spotify redirect-URI');code.onclick=()=>code.select();p.append(code);
+  const copy=button('Redirect-URI kopiëren',async()=>{try{await navigator.clipboard.writeText(redirect);toast('Redirect-URI gekopieerd')}catch{code.select();toast('Selecteer en kopieer de URL')}});p.append(copy);
+  line(p,'2. Kopieer de Client ID (niet de Client Secret) van die app.');
+  const client=document.createElement('input');client.type='text';client.autocomplete='off';client.placeholder='Spotify Client ID';client.className='spotify-search';client.setAttribute('aria-label','Spotify Client ID');p.append(client);
+  const open=document.createElement('a');open.hidden=true;open.target='_blank';open.rel='noopener noreferrer';open.className='control spotify-external';open.textContent='Aanmelden bij Spotify ↗';
+  const start=button('Aanmelding voorbereiden',async()=>{
+    start.disabled=true;open.hidden=true;
+    try{
+      const answer=await spotifyPost('connect',{client_id:client.value.trim()});
+      if(gen!==modalGeneration)return;
+      open.href=answer.authorization_url;open.hidden=false;toast('Open nu de Spotify-aanmeldlink')
+    }catch(error){toast(error.message)}
+    finally{start.disabled=false}
+  });
+  const startRow=document.createElement('div');startRow.className='controls';startRow.append(start,open);p.append(startRow);
+  line(p,'3. Meld je aan in het nieuwe tabblad en geef toestemming. Na toestemming opent Spotify de lokale terugkeer-URL. Dat tabblad mag een foutmelding tonen: kopieer de volledige URL uit de adresbalk en plak die hieronder.');
+  const callback=document.createElement('input');callback.type='text';callback.className='spotify-search';callback.autocomplete='off';callback.placeholder=redirect+'?code=…&state=…';callback.setAttribute('aria-label','Volledige terugkeer-URL van Spotify');p.append(callback);
+  const finish=button('Koppeling voltooien',async()=>{
+    finish.disabled=true;
+    try{await spotifyPost('finish',{callback:callback.value.trim()});callback.value='';if(gen===modalGeneration){spotifyBrowser();toast('Spotify-account gekoppeld')}}
+    catch(error){toast(error.message)}
+    finally{finish.disabled=false}
+  });p.append(finish);
+  const unlink=button('Spotify-account ontkoppelen',async()=>{
+    if(!window.confirm('Wil je alleen de Spotify-accountkoppeling van deze add-on verwijderen?'))return;
+    try{await spotifyPost('disconnect');if(gen===modalGeneration)spotifyAccountDialog()}
+    catch(error){toast(error.message)}
+  });unlink.hidden=true;p.append(unlink);
+  try{
+    const result=await api('spotify/account');
+    if(gen!==modalGeneration)return;
+    state.textContent=result.connected?'✓ Spotify-account gekoppeld':'Spotify-account nog niet gekoppeld';
+    client.value=result.client_id||'';unlink.hidden=!result.connected;
+  }catch{state.textContent='Verbindingsstatus niet beschikbaar'}
+}
+function spotifyBrowser(){
+  const p=showModal('Spotify - muziek kiezen'),gen=modalGeneration;
+  const bar=document.createElement('div');bar.className='spotify-bar';
+  const back=button('← Muziek',()=>music()),up=button('↑ Vorige map',()=>goBack());
+  bar.append(back,up);p.append(bar);
+  const title=line(p,'Spotify','big'),note=line(p,'Je muziek wordt afgespeeld op Huiskamer Sonos.');
+  const search=document.createElement('input');search.type='search';search.placeholder='Zoeken in deze lijst…';search.className='spotify-search';search.setAttribute('aria-label','Zoek in huidige Spotify-lijst');p.append(search);
+  const list=document.createElement('div');list.className='spotify-list';p.append(list);
+  let provider='spotify',stack=[],tree=null,request=0,busy=false,episodeHistory={},historyOk=false,podcastFilter='all',lastHistoryFetch=0,historyLoading=false,accountConnected=false,retryUntil=0,historyError='',remaining=0;
+  const accountButton=button('Spotify-account koppelen',()=>spotifyAccountDialog());bar.append(accountButton);
+  const refresh=button('⟳ Luisterstatus vernieuwen',()=>refreshHistory(true,true));refresh.hidden=true;bar.append(refresh);
+  const filterBar=document.createElement('div');filterBar.className='podcast-filters';filterBar.hidden=true;
+  const filterButtons={};
+  for(const [key,text] of [['all','Alle afleveringen'],['unfinished','Nog niet voltooid'],['completed','Beluisterd']]){
+    const b=button(text,()=>{podcastFilter=key;drawItems()});filterButtons[key]=b;filterBar.append(b)
+  }
+  const episodeLegend=line(p,'Luisterstatus ophalen uit je Spotify-account…','podcast-legend');
+  p.insertBefore(filterBar,list);p.insertBefore(episodeLegend,list);episodeLegend.hidden=true;
+  async function refreshHistory(redraw=false,force=false){
+    if(historyLoading||Date.now()<retryUntil)return;
+    if(!tree)return;
+    const episodeIds=[...new Set((tree.children||[]).map(item=>catalogUri(item.media_content_id)).filter(x=>x?.startsWith('spotify:episode:')).map(x=>x.split(':')[2]))];
+    if(!episodeIds.length)return;
+    historyLoading=true;lastHistoryFetch=Date.now();refresh.disabled=true;
+    const currentTree=tree;
+    try{
+      const showUri=catalogUri(tree.media_content_id);
+      const show=showUri?.startsWith('spotify:show:')?showUri.split(':')[2]:null;
+      // Prioritize uncached episodes for very long lists. Most podcast lists use
+      // the show endpoint and return all visible entries at once.
+      const wanted=[...episodeIds.filter(id=>!Object.hasOwn(episodeHistory,'spotify:episode:'+id)),...episodeIds.filter(id=>Object.hasOwn(episodeHistory,'spotify:episode:'+id))].slice(0,100);
+      const result=await spotifyPost('resume',{ids:wanted,show,force});
+      if(gen!==modalGeneration||currentTree!==tree)return;
+      accountConnected=result.connected;historyOk=result.connected;
+      historyError=result.error||'';remaining=result.remaining||0;
+      retryUntil=Date.now()+1000*(result.retry_after||0);
+      for(const id of wanted)delete episodeHistory['spotify:episode:'+id];
+      for(const [id,value] of Object.entries(result.items||{}))episodeHistory['spotify:episode:'+id]=value;
+      accountButton.textContent=accountConnected?'✓ Spotify-account':'Spotify-account koppelen';
+    }catch(error){
+      if(gen===modalGeneration&&currentTree===tree){historyOk=false;historyError=error.message;episodeHistory={}}
+    }finally{
+      historyLoading=false;refresh.disabled=false;
+      if(gen===modalGeneration){
+        if(currentTree!==tree)refreshHistory(true);
+        else if(redraw)drawItems()
+      }
+    }
+  }
+  function statusFor(uri){
+    const h=episodeHistory[uri];
+    if(!historyOk||!h?.known)return ['Luisterstatus onbekend','unknown'];
+    if(h.fully_played===true)return ['✓ Beluisterd','completed'];
+    if(h.position_ms>0){
+      const percent=h.duration_ms>0?Math.min(99,Math.floor(h.position_ms/h.duration_ms*100)):null;
+      const minutes=Math.floor(h.position_ms/60000);
+      return ['◐ Begonnen · '+(percent!=null?percent+'%':minutes+' min'),'started'];
+    }
+    return ['Nog niet beluisterd','unknown']
+  }
+  modalRefresh=()=>{
+    if(!busy&&!document.hidden&&Date.now()-lastHistoryFetch>(remaining?12000:60000))refreshHistory(true)
+  };
+  api('spotify/account').then(result=>{if(gen===modalGeneration){accountConnected=result.connected;accountButton.textContent=accountConnected?'✓ Spotify-account':'Spotify-account koppelen'}}).catch(()=>{});
+  async function playItem(item){
+    const uri=catalogUri(item.media_content_id);
+    if(!uri){toast('Dit item kan niet rechtstreeks via Spotify op Sonos worden afgespeeld');return}
+    const ok=await service('media_player','play_media',PLAYER,{media_content_id:uri,media_content_type:uri.includes(':playlist:')?'playlist':'music'});
+    if(ok&&gen===modalGeneration)music();
+  }
+  function drawItems(){
+    if(gen!==modalGeneration||!tree)return;
+    const query=search.value.trim().toLocaleLowerCase('nl-NL');list.replaceChildren();
+    const items=Array.isArray(tree.children)?tree.children:[];
+    const hasEpisodes=items.some(item=>catalogUri(item.media_content_id)?.startsWith('spotify:episode:'));
+    filterBar.hidden=!hasEpisodes;episodeLegend.hidden=!hasEpisodes;refresh.hidden=!hasEpisodes;
+    episodeLegend.textContent=historyError||(!accountConnected?'Koppel je Spotify-account om de luisterstatus van al je apparaten te zien.':historyLoading?'Spotify-luisterstatus ophalen…':remaining?'Spotify-luisterstatus wordt verder geladen…':'Rechtstreeks uit je Spotify-account · vernieuwd bij het openen en tijdens het bladeren.');
+
+    for(const [key,b] of Object.entries(filterButtons)){setActive(b,key===podcastFilter);b.disabled=!historyOk&&key!=='all'}
+    for(const item of items){
+      if(!String(item.title||'').toLocaleLowerCase('nl-NL').includes(query))continue;
+      const row=document.createElement('div');row.className='spotify-row';
+      const open=document.createElement('button');open.className='spotify-open';
+      const uri=catalogUri(item.media_content_id),canPlay=!!uri&&item.can_play!==false,canOpen=item.can_expand===true;
+      const episode=uri?.startsWith('spotify:episode:');
+      const known=episodeHistory[uri]?.known===true,heard=known&&episodeHistory[uri]?.fully_played===true;
+      if(episode&&historyOk&&podcastFilter!=='all'&&(!known||(podcastFilter==='completed'&&!heard)||(podcastFilter==='unfinished'&&heard)))continue;
+      if(episode)row.classList.add('podcast-row');
+      const placeholder=document.createElement('span');placeholder.className='spotify-placeholder';placeholder.textContent=canOpen?'▣':'♫';
+      let artwork=placeholder;
+      if(typeof item.thumbnail==='string'){
+        try{
+          const u=new URL(item.thumbnail);
+          if(u.protocol==='https:'&&['i.scdn.co','image-cdn-ak.spotifycdn.com','mosaic.scdn.co','image-cdn-fa.spotifycdn.com'].includes(u.hostname)){
+            artwork=document.createElement('img');artwork.src=u.href;artwork.alt='';artwork.loading='lazy';artwork.onerror=()=>artwork.replaceWith(placeholder);
+          }
+        }catch{}
+      }
+      const label=document.createElement('span');label.className='spotify-title';label.textContent=item.title||'Naamloos';
+      if(episode){
+        const [text,style]=statusFor(uri),status=document.createElement('span');status.className='podcast-status '+style;status.textContent=text;label.append(status);
+        if(heard)row.classList.add('podcast-completed')
+      }
+      open.append(artwork,label);open.disabled=!(canOpen||canPlay);
+      if(canOpen)open.onclick=()=>load(item,true);else if(canPlay)open.onclick=()=>playItem(item);
+      row.append(open);
+      if(canPlay){
+        const play=document.createElement('button');play.className='spotify-play';play.textContent='▶';play.title='Afspelen op Sonos';play.setAttribute('aria-label','Speel '+(item.title||'muziek')+' op Sonos');play.onclick=()=>playItem(item);row.append(play)
+      }
+      list.append(row)
+    }
+    if(!list.children.length)line(list,query?'Geen overeenkomsten in deze lijst.':hasEpisodes&&podcastFilter!=='all'?'Geen afleveringen met deze luisterstatus.':'Geen items beschikbaar.');
+    up.disabled=stack.length===0||busy;
+  }
+  async function load(node=null,push=false,previous=false){
+    const req=++request;busy=true;up.disabled=true;list.textContent='Spotify laden…';search.value='';
+    try{
+      let data;
+      try{data=await browseTree(provider,node)}
+      catch(e){
+        if(node||provider!=='spotify')throw e;
+        provider='sonos';data=await browseTree(provider,null);
+      }
+      if(gen!==modalGeneration||req!==request)return;
+      if(!data||typeof data!=='object')throw Error('Geen mediagegevens');
+      if(push&&tree){stack.push(tree);podcastFilter='all'}
+      if(previous)stack.pop();
+      tree=data;
+      title.textContent=tree.title||'Spotify';
+      note.textContent=provider==='spotify'?'Spotify-bibliotheek · afspelen op Huiskamer Sonos':'Sonos-mediabrowser · kies Spotify indien beschikbaar';
+      // Show a whole album/playlist play action when a playable collection is opened.
+      const prior=bar.querySelector('.play-folder');if(prior)prior.remove();
+      if(catalogUri(tree.media_content_id)&&tree.can_play!==false){
+        const all=button('▶ Alles afspelen',()=>playItem(tree));all.classList.add('play-folder');bar.append(all)
+      }
+      busy=false;episodeHistory={};historyOk=false;historyError='';remaining=0;lastHistoryFetch=0;drawItems();await refreshHistory(true);
+    }catch(error){
+      if(gen!==modalGeneration||req!==request)return;
+      busy=false;up.disabled=!stack.length;list.replaceChildren();
+      line(list,'De Spotify-bibliotheek kan niet worden geopend. Controleer of de Spotify-integratie in Home Assistant is verbonden en Spotify aan Sonos is gekoppeld.','state-error');
+      list.append(button('Opnieuw proberen',()=>{provider='spotify';stack=[];tree=null;load()}));
+      list.append(button('Sonos-mediabrowser',()=>{provider='sonos';stack=[];tree=null;load()}));
+    }
+  }
+  function goBack(){
+    if(!stack.length||busy)return;
+    // Keep previously retrieved trees so going backwards does not make another API call.
+    request++;tree=stack.pop();podcastFilter='all';title.textContent=tree.title||'Spotify';search.value='';
+    const prior=bar.querySelector('.play-folder');if(prior)prior.remove();
+    if(catalogUri(tree.media_content_id)&&tree.can_play!==false){const all=button('▶ Alles afspelen',()=>playItem(tree));all.classList.add('play-folder');bar.append(all)}
+    episodeHistory={};historyOk=false;historyError='';remaining=0;lastHistoryFetch=0;drawItems();refreshHistory(true);
+  }
+  search.oninput=drawItems;load();
+}
+function music(){
+  const p=showModal('Muziek - Huiskamer Sonos');
+  const name=line(p,'Sonos','big'),artist=line(p,'','meta'),status=line(p,'','meta');
+  const controls=document.createElement('div');controls.className='controls media-controls';p.append(controls);
+  const back=button('⏮ Vorige',()=>service('media_player','media_previous_track',PLAYER));
+  const play=button('▶ Afspelen',()=>service('media_player','media_play_pause',PLAYER));
+  const next=button('Volgende ⏭',()=>service('media_player','media_next_track',PLAYER));
+  const stop=button('■ Stop',()=>service('media_player','media_stop',PLAYER));
+  controls.append(back,play,next,stop);
+  const volume=liveRange(p,'Volume %',0,100,0,v=>service('media_player','volume_set',PLAYER,{volume_level:v/100}));
+  const mute=button('Geluid uit',()=>service('media_player','volume_mute',PLAYER,{is_volume_muted:!states[PLAYER]?.attributes?.is_volume_muted}));p.append(mute);
+  line(p,'Kies muziekbron','section-heading');
+  const radios=document.createElement('div');radios.className='controls radio-buttons';
+  const joe=button('JOE NL',()=>service('media_player','play_media',PLAYER,{media_content_id:'x-rincon-mp3radio://icecast-qmusicnl-cdp.triple-it.nl/Joe_nl.mp3',media_content_type:'track'}));
+  logoButton(joe,'JOE NL','./asset_89ee3ef3d4198d98.png','joe');
+  const sky=button('Sky Xmas',()=>service('media_player','play_media',PLAYER,{media_content_id:'x-rincon-mp3radio://playerservices.streamtheworld.com/api/livestream-redirect/SRGSTR08.mp3',media_content_type:'track'}));
+  logoButton(sky,'Sky Radio Christmas','./asset_e5b412829aadf492.png','sky');
+  const spotify=button('Spotify',()=>spotifyBrowser());
+  logoButton(spotify,'Spotify','./asset_7c551f76c0db125f.svg','spotify');
+  radios.append(joe,sky,spotify);p.append(radios);
+  const update=()=>{
+    const s=states[PLAYER],a=s?.attributes||{},ok=entityAvailable(s);
+    name.textContent=a.media_title||a.friendly_name||'Huiskamer Sonos';
+    artist.textContent=[a.media_artist,a.media_album_name].filter(Boolean).join(' · ');
+    status.textContent=ok?translatedState(s.state):'Sonos niet beschikbaar';
+    play.textContent=s?.state==='playing'?'⏸ Pauze':'▶ Afspelen';
+    setActive(play,s?.state==='playing');
+    for(const b of [back,play,next,stop,joe,sky,spotify,mute])b.disabled=!ok;
+    volume.update(a.volume_level==null?null:Math.round(a.volume_level*100),!ok);
+    mute.textContent=a.is_volume_muted?'🔇 Geluid aan':'🔊 Geluid uit';
+    setActive(mute,!!a.is_volume_muted);mute.hidden=typeof a.is_volume_muted!=='boolean';
+  };
+  modalRefresh=update;update();
+}
+function lights(){
+  const p=showModal('Woonkamerverlichting');
+  const status=line(p,'Woonkamerlicht','big');
+  const controls=document.createElement('div');controls.className='controls light-controls';
+  const on=button('💡 Aan',()=>service('light','turn_on',LIGHT)),off=button('Uit',()=>service('light','turn_off',LIGHT));
+  controls.append(on,off);p.append(controls);
+  const a=states[LIGHT]?.attributes||{};
+  const bright=liveRange(p,'Helderheid %',1,100,Math.max(1,Math.round((a.brightness??128)/255*100)),v=>service('light','turn_on',LIGHT,{brightness_pct:v}));
+  const hasKelvin=Number.isFinite(a.min_color_temp_kelvin)&&Number.isFinite(a.max_color_temp_kelvin);
+  const temp=hasKelvin?liveRange(p,'Kleurtemperatuur K',a.min_color_temp_kelvin,a.max_color_temp_kelvin,a.color_temp_kelvin||a.min_color_temp_kelvin,v=>service('light','turn_on',LIGHT,{color_temp_kelvin:v})):null;
+  const update=()=>{
+    const s=states[LIGHT],attrs=s?.attributes||{},ok=entityAvailable(s),isOn=s?.state==='on';
+    const percent=attrs.brightness==null?null:Math.max(1,Math.round(attrs.brightness/255*100));
+    status.textContent=ok?(isOn?'Aan'+(percent!=null?' · '+percent+'%':''):'Uit'):'Woonkamerlicht niet beschikbaar';
+    setActive(on,isOn);setActive(off,ok&&!isOn);on.disabled=off.disabled=!ok;
+    bright.wrap.hidden=!(attrs.brightness!=null||(attrs.supported_color_modes||[]).some(x=>x!=='onoff'&&x!=='unknown'));
+    bright.update(percent,!ok);
+    if(temp)temp.update(attrs.color_temp_kelvin,!ok);
+  };
+  modalRefresh=update;update();
+}
+function localTime(v){const x=new Date(v);return Number.isNaN(+x)?'—':x.toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+async function openEntity(id,local=false){
+  if(!local&&nativeMoreInfo(id))return;
+  const e=states[id],p=showModal(e?.attributes?.friendly_name||id),gen=modalGeneration;
+  line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,id);
+  const a=e?.attributes||{},domain=id.split('.')[0];
+  if(domain==='climate'&&id.startsWith('climate.arduino_ethernet_')){
+    if(Number.isFinite(a.min_temp)&&Number.isFinite(a.max_temp)){
+      const rangeBox=document.createElement('div');rangeBox.className='controls';
+      const input=document.createElement('input');input.type='number';input.min=a.min_temp;input.max=a.max_temp;input.step=a.target_temp_step||0.5;input.value=a.temperature??a.min_temp;input.setAttribute('aria-label','Gewenste temperatuur');
+      rangeBox.append(input,button('Temperatuur instellen',()=>{if(input.reportValidity())service('climate','set_temperature',id,{temperature:Number(input.value)})}));p.append(rangeBox)
+    }
+    if(Array.isArray(a.hvac_modes)){
+      const row=document.createElement('div');row.className='controls';
+      for(const mode of a.hvac_modes)row.append(button(mode,()=>service('climate','set_hvac_mode',id,{hvac_mode:mode}),e.state===mode));p.append(row)
+    }
+  }else if(domain==='number'&&Number.isFinite(a.min)&&Number.isFinite(a.max)){
+    const row=document.createElement('div');row.className='controls';const input=document.createElement('input');input.type='number';input.min=a.min;input.max=a.max;input.step=a.step||'any';input.value=e.state;
+    row.append(input,button('Instellen',()=>{if(input.reportValidity())service('number','set_value',id,{value:Number(input.value)})}));p.append(row);
+  }else if(domain==='switch'){
+    const row=document.createElement('div');row.className='controls';row.append(button('Aan',()=>service('switch','turn_on',id)),button('Uit',()=>service('switch','turn_off',id)));p.append(row)
+  }
+  const controls=document.createElement('div');controls.className='controls';p.append(controls);
+  const hist=document.createElement('div');p.append(hist);
+  let requestNo=0;
+  async function load(hours){
+    const req=++requestNo;hist.textContent='Geschiedenis laden…';
+    try{
+      const data=await api('history?entity='+encodeURIComponent(id)+'&hours='+hours);
+      if(gen!==modalGeneration||req!==requestNo)return;
+      hist.replaceChildren();
+      if(!data.length){line(hist,'Geen geregistreerde geschiedenis voor deze periode.');return}
+      const points=data.map(x=>({x:+new Date(x.time),y:Number(x.state),raw:x.state})).filter(x=>Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.raw!==''&&x.raw!==null);
+      if(points.length>1){
+        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 220');svg.setAttribute('class','history-chart');
+        const tmin=Math.min(...points.map(x=>x.x)),tmax=Math.max(...points.map(x=>x.x)),min=Math.min(...points.map(x=>x.y)),max=Math.max(...points.map(x=>x.y));
+        const xx=x=>48+(x-tmin)/(tmax-tmin||1)*574,yy=y=>180-(y-min)/(max-min||1)*158;
+        for(let i=0;i<5;i++){const y=22+i*39.5,val=max-(max-min)*i/4;
+          const el=document.createElementNS(ns,'line');for(const [k,v] of Object.entries({x1:48,x2:622,y1:y,y2:y,stroke:'#36596c','stroke-width':1}))el.setAttribute(k,v);svg.append(el);
+          const lab=document.createElementNS(ns,'text');lab.setAttribute('x',5);lab.setAttribute('y',y+4);lab.setAttribute('fill','#b6cbd7');lab.setAttribute('font-size','12');lab.textContent=val.toLocaleString('nl-NL',{maximumFractionDigits:2});svg.append(lab);
+        }
+        const path=document.createElementNS(ns,'polyline');path.setAttribute('points',points.map(a=>xx(a.x)+','+yy(a.y)).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke','#79e0bb');path.setAttribute('stroke-width','2.5');svg.append(path);
+        hist.append(svg);line(hist,localTime(tmin)+' — '+localTime(tmax));
+      }
+      const list=document.createElement('ul');list.className='history-list';
+      for(const item of data.slice(-25).reverse()){const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=localTime(item.time);b.textContent=fmt(item.state);li.append(a,b);list.append(li)}hist.append(list);
+    }catch(error){if(gen===modalGeneration&&req===requestNo)hist.textContent=error.message}
+  }
+  for(const [hours,label] of [[6,'6 uur'],[24,'24 uur'],[72,'3 dagen'],[168,'7 dagen']])controls.append(button(label,()=>load(hours)));
+  load(24)
+}
