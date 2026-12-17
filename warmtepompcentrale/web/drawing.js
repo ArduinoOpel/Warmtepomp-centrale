@@ -1,4 +1,6 @@
 export function installation(states,hass){
+  // Android/kiosk mode: static directional flow, real values and fewer GPU layers.
+  const lightMode=Boolean(this?.__wpLightMode),staticMode=Boolean(this?.__wpStatic);
 
 
   // =====================================
@@ -61,10 +63,10 @@ export function installation(states,hass){
     return u === 'w' ? value / 1000 : value;
   };
   const p1ImportKw = p1PowerKw(
-    'sensor.esp32_p1_meter_actueel_afgenomen_vermogen'
+    'sensor.wp_role_grid_actueel_afgenomen_vermogen'
   );
   const p1ExportKw = p1PowerKw(
-    'sensor.esp32_p1_meter_actueel_teruggeleverd_vermogen'
+    'sensor.wp_role_grid_actueel_teruggeleverd_vermogen'
   );
 
   // =====================================
@@ -72,19 +74,19 @@ export function installation(states,hass){
   // =====================================
 
   const boilerTop = num(
-    'sensor.warmtepomp_regeling_pt1000_1'
+    'sensor.wp_role_regeling_pt1000_1'
   );
 
   const boilerMid = num(
-    'sensor.daikin_altherma_4_boilertemperatuur'
+    'sensor.wp_role_daikin_boilertemperatuur'
   );
 
   const coldWater = num(
-    'sensor.warmtepomp_regeling_pt100_1'
+    'sensor.wp_role_regeling_pt100_1'
   );
 
   const hotWater = num(
-    'sensor.warmtepomp_regeling_pt100_2'
+    'sensor.wp_role_regeling_pt100_2'
   );
 
   // =====================================
@@ -92,21 +94,21 @@ export function installation(states,hass){
   // =====================================
 
   const bufferTop = num(
-    'sensor.warmtepomp_regeling_pt1000_3'
+    'sensor.wp_role_regeling_pt1000_3'
   );
 
   const bufferMid = num(
-    'sensor.warmtepomp_regeling_pt1000_4'
+    'sensor.wp_role_regeling_pt1000_4'
   );
 
   const bufferBottom = num(
-    'sensor.warmtepomp_regeling_pt1000_2'
+    'sensor.wp_role_regeling_pt1000_2'
   );
 
   // Arduino 3.1.24: geschatte bruikbare energie boven de
   // actuele gewenste Arduino-aanvoertemperatuur (in kWh).
   const bufferUsableEnergy = num(
-    'sensor.warmtepomp_regeling_buffervat_bruikbare_energie_boven_arduino_aanvoer'
+    'sensor.wp_role_regeling_buffervat_bruikbare_energie_boven_arduino_aanvoer'
   );
 
   // Actuele voorlaaddoelen uit Arduino MQTT discovery.
@@ -119,14 +121,14 @@ export function installation(states,hass){
     return null;
   };
   const preloadTopGoal = goalFrom([
-    'sensor.warmtepomp_regeling_buffer_actueel_doel_boven',
-    'sensor.buffer_actueel_doel_boven',
-    'sensor.warmtepomp_regeling_buffer_top_goal_211'
+    'sensor.wp_role_regeling_buffer_actueel_doel_boven',
+    'sensor.wp_role_buffer_actueel_doel_boven',
+    'sensor.wp_role_regeling_buffer_top_goal_211'
   ]);
   const preloadMidGoal = goalFrom([
-    'sensor.warmtepomp_regeling_buffer_actueel_doel_midden',
-    'sensor.buffer_actueel_doel_midden',
-    'sensor.warmtepomp_regeling_buffer_mid_goal_211'
+    'sensor.wp_role_regeling_buffer_actueel_doel_midden',
+    'sensor.wp_role_buffer_actueel_doel_midden',
+    'sensor.wp_role_regeling_buffer_mid_goal_211'
   ]);
 
   // =====================================
@@ -134,23 +136,23 @@ export function installation(states,hass){
   // =====================================
 
   const homeSupply = num(
-    'sensor.warmtepomp_regeling_pt100_4'
+    'sensor.wp_role_regeling_pt100_4'
   );
 
   const homeReturn = num(
-    'sensor.warmtepomp_regeling_pt100_3'
+    'sensor.wp_role_regeling_pt100_3'
   );
 
   const calculatedMix = num(
-    'sensor.warmtepomp_regeling_berekend_mengaandeel'
+    'sensor.wp_role_regeling_berekend_mengaandeel'
   );
 
   const cmd1 = num(
-    'sensor.warmtepomp_regeling_werkelijke_klepaansturing'
+    'sensor.wp_role_regeling_werkelijke_klepaansturing'
   );
 
   const cmd2 = num(
-    'sensor.warmtepomp_regeling_klepvraag'
+    'sensor.wp_role_regeling_klepvraag'
   );
 
   const mixPercent =
@@ -161,23 +163,23 @@ export function installation(states,hass){
         : null;
 
   const maxOpen = num(
-    'sensor.warmtepomp_regeling_maximale_klepopening'
+    'sensor.wp_role_regeling_maximale_klepopening'
   );
 
   const limited = on(
-    'binary_sensor.warmtepomp_regeling_mengklep_begrenzing_actief'
+    'binary_sensor.wp_role_regeling_mengklep_begrenzing_actief'
   );
 
   const limitReason = txt(
-    'sensor.warmtepomp_regeling_mengklep_begrenzing_reden'
+    'sensor.wp_role_regeling_mengklep_begrenzing_reden'
   );
 
   const mixMode = txt(
-    'sensor.warmtepomp_regeling_mengklep_bedrijfsmodus'
+    'sensor.wp_role_regeling_mengklep_bedrijfsmodus'
   );
 
   const fault = txt(
-    'sensor.warmtepomp_regeling_storingsoorzaak'
+    'sensor.wp_role_regeling_storingsoorzaak'
   );
 
   // STORING: onbekende, normale en lege waarden zijn geen alarm.
@@ -199,15 +201,15 @@ export function installation(states,hass){
   // CV en WW worden afzonderlijk gemeten door het HA-package.
   // De oude totaaltellers worden bewust NIET over CV/WW verdeeld;
   // dat zou onjuiste verbruiken en een onjuiste dag-COP opleveren.
-  const electricCvToday = dayKwh('sensor.wp_elektrisch_cv_vandaag');
-  const electricWwToday = dayKwh('sensor.wp_elektrisch_ww_vandaag');
-  const thermalCvToday = dayKwh('sensor.wp_thermisch_cv_vandaag');
-  const thermalWwToday = dayKwh('sensor.wp_thermisch_ww_vandaag');
-  const compressorHoursCvToday = num('sensor.wp_compressor_draaiuren_cv_vandaag');
-  const compressorHoursWwToday = num('sensor.wp_compressor_draaiuren_ww_vandaag');
-  const compressorStartsCvToday = num('sensor.wp_compressor_starts_cv_vandaag');
-  const compressorStartsWwToday = num('sensor.wp_compressor_starts_ww_vandaag');
-  const dayCOPcvSaved = num('sensor.wp_dag_cop_cv');
+  const electricCvToday = dayKwh('sensor.wp_role_wp_elektrisch_cv_vandaag');
+  const electricWwToday = dayKwh('sensor.wp_role_wp_elektrisch_ww_vandaag');
+  const thermalCvToday = dayKwh('sensor.wp_role_wp_thermisch_cv_vandaag');
+  const thermalWwToday = dayKwh('sensor.wp_role_wp_thermisch_ww_vandaag');
+  const compressorHoursCvToday = num('sensor.wp_role_wp_compressor_draaiuren_cv_vandaag');
+  const compressorHoursWwToday = num('sensor.wp_role_wp_compressor_draaiuren_ww_vandaag');
+  const compressorStartsCvToday = num('sensor.wp_role_wp_compressor_starts_cv_vandaag');
+  const compressorStartsWwToday = num('sensor.wp_role_wp_compressor_starts_ww_vandaag');
+  const dayCOPcvSaved = num('sensor.wp_role_wp_dag_cop_cv');
   const dayCOPcv = dayCOPcvSaved !== null ? dayCOPcvSaved
     : electricCvToday !== null && thermalCvToday !== null && electricCvToday > 0.01
       ? thermalCvToday / electricCvToday : null;
@@ -217,24 +219,24 @@ export function installation(states,hass){
 
   // Versie 1.1.40: onafhankelijke trigger-dagteller, met herstel na herstart.
   // De oude SQL-dagteller v6 wordt bewust niet meer getoond.
-  const defrostCountToday = num('sensor.wp_ontdooicycli_vandaag_v7');
+  const defrostCountToday = num('sensor.wp_role_wp_ontdooicycli_vandaag_v7');
   const fmtHours = h => h === null || !Number.isFinite(h) ? '--' : `${Math.floor(h)}u ${String(Math.floor((h % 1) * 60)).padStart(2,'0')}m`;
 
   const demand = on(
-    'switch.arduino_ethernet_relais_1'
+    'switch.wp_role_relay_relais_1'
   );
 
   const floorPump = on(
-    'binary_sensor.warmtepomp_regeling_circulatiepomp'
+    'binary_sensor.wp_role_regeling_circulatiepomp'
   );
 
   // Zandloper uitsluitend bij actieve pompstartvertraging.
   // De Arduino geeft dan bij Pomp statusreden:
   // 'Wachten op klepopening: nog 60 s' (aftellend).
   const pumpReasonIds = [
-    'sensor.warmtepomp_regeling_pomp_statusreden',
-    'sensor.warmtepomp_regeling_pompstatusreden',
-    'sensor.warmtepomp_regeling_pomp_status_reden'
+    'sensor.wp_role_regeling_pomp_statusreden',
+    'sensor.wp_role_regeling_pompstatusreden',
+    'sensor.wp_role_regeling_pomp_status_reden'
   ];
   const pumpReasonEntity = pumpReasonIds
     .map(id => states[id])
@@ -255,15 +257,15 @@ export function installation(states,hass){
   // =====================================
 
   const roomCurrent = num(
-    'sensor.xiaomi_klimaat_gateway_temperatuur'
+    'sensor.wp_role_room_temperatuur'
   );
 
   // De Arduino schat het thermische vermogen naar de woning over
   // de laatste 60 seconden; onbekende waarde blijft zichtbaar als --.
-  const houseHeatKw = num('sensor.warmtepomp_regeling_woning_thermisch_vermogen_geschat');
+  const houseHeatKw = num('sensor.wp_role_regeling_woning_thermisch_vermogen_geschat');
 
   const thermostat =
-    states['climate.arduino_ethernet_woonkamer'];
+    states['climate.wp_role_room_woonkamer'];
 
   const rawTarget =
     thermostat?.attributes?.temperature;
@@ -278,7 +280,7 @@ export function installation(states,hass){
 
   // Kamerthermostaten: gebruik bekende Arduino-ID, anders unieke kamerthermostaat.
   const findRoomClimate = room => {
-    const exact = states['climate.arduino_ethernet_' + room] || states['climate.arduino_ethernet_' + room.replace(/_/g,'')];
+    const exact = states['climate.wp_role_room_' + room] || states['climate.wp_role_room_' + room.replace(/_/g,'')];
     if (exact) return exact;
     const matches = Object.values(states).filter(e =>
       e.entity_id?.startsWith('climate.') &&
@@ -344,7 +346,7 @@ export function installation(states,hass){
       e && Number.isFinite(Number(e.state)) &&
       !['unknown', 'unavailable'].includes(String(e.state).toLowerCase())
     ) || Object.entries(states).filter(([id]) =>
-      id.startsWith('sensor.daikin_altherma_4_')
+      id.startsWith('sensor.wp_role_daikin_')
     ).map(([, e]) => e).find(e =>
       namePattern.test(String(e.attributes?.friendly_name || '')) &&
       Number.isFinite(Number(e.state))
@@ -353,14 +355,14 @@ export function installation(states,hass){
   };
 
   const wpSupply = daikinReading(
-    ['sensor.daikin_altherma_4_aanvoertemperatuur_warmtewisselaar',
-     'sensor.daikin_altherma_4_wp_aanvoer_platenwarmtewisselaar_phe'],
+    ['sensor.wp_role_daikin_aanvoertemperatuur_warmtewisselaar',
+     'sensor.wp_role_daikin_wp_aanvoer_platenwarmtewisselaar_phe'],
     /WP aanvoer.*platenwarmtewisselaar|leaving water.*PHE/i
   );
 
   const wpReturn = daikinReading(
-    ['sensor.daikin_altherma_4_wp_retour_naar_platenwarmtewisselaar',
-     'sensor.daikin_altherma_4_retourwatertemperatuur'],
+    ['sensor.wp_role_daikin_wp_retour_naar_platenwarmtewisselaar',
+     'sensor.wp_role_daikin_retourwatertemperatuur'],
     /WP retour.*platenwarmtewisselaar|retourwatertemperatuur/i
   );
   const wpSupplyTrend = getTempTrend('wpSupply', wpSupply);
@@ -381,15 +383,15 @@ export function installation(states,hass){
   // Kies voor getoonde WP-aanvoer EN historie exact dezelfde entiteit.
   // Als HA een oude entity_id na hernoemen bewaart, zoek ook op friendly_name.
   const wpWantedIds = [
-    'sensor.daikin_altherma_4_aanvoerdoeltemperatuur_hoofdzone',
-    'sensor.daikin_altherma_4_wp_gewenste_aanvoer_hoofdzone'
+    'sensor.wp_role_daikin_aanvoerdoeltemperatuur_hoofdzone',
+    'sensor.wp_role_daikin_wp_gewenste_aanvoer_hoofdzone'
   ];
   const wpWantedEntity = wpWantedIds.find(id => {
     const e=states[id];
     return e && Number.isFinite(Number(e.state)) &&
       !['unknown','unavailable',''].includes(String(e.state).toLowerCase());
   }) || Object.entries(states).find(([id,e]) =>
-    id.startsWith('sensor.daikin_altherma_4_') &&
+    id.startsWith('sensor.wp_role_daikin_') &&
     /WP gewenste aanvoer.*hoofdzone/i.test(String(e.attributes?.friendly_name || '')) &&
     Number.isFinite(Number(e.state)) &&
     !['unknown','unavailable',''].includes(String(e.state).toLowerCase())
@@ -397,74 +399,74 @@ export function installation(states,hass){
   const wpWanted = wpWantedEntity ? Number(states[wpWantedEntity].state) : null;
 
   const outside = num(
-    'sensor.daikin_altherma_4_buitentemperatuur'
+    'sensor.wp_role_daikin_buitentemperatuur'
   );
   // Pas de buitentrend bepalen nadat 'outside' is geïnitialiseerd.
   const outsideTrend = getTempTrend('outside', outside);
 
   const flow = num(
-    'sensor.daikin_altherma_4_debiet'
+    'sensor.wp_role_daikin_debiet'
   );
 
   const pumpPct = num(
-    'sensor.daikin_altherma_4_circulatiepompsnelheid'
+    'sensor.wp_role_daikin_circulatiepompsnelheid'
   );
 
   const compressor = on(
-    'binary_sensor.daikin_altherma_4_compressor'
+    'binary_sensor.wp_role_daikin_compressor'
   );
 
   // De Arduino geeft deze binary_sensor zelf via MQTT door.
-  const preloadRaw = states['binary_sensor.warmtepomp_regeling_buffervoorladen_actief']?.state;
+  const preloadRaw = states['binary_sensor.wp_role_regeling_buffervoorladen_actief']?.state;
   const preloadOn = preloadRaw === 'on';
   // Tijdsduur huidige voorlaadperiode, afgeleid van de overgang van de aan/uit sensor.
   // Na een Home Assistant-herstart kan de looptijd tijdelijk opnieuw beginnen.
-  const preloadChanged = states['binary_sensor.warmtepomp_regeling_buffervoorladen_actief']?.last_changed;
+  const preloadChanged = states['binary_sensor.wp_role_regeling_buffervoorladen_actief']?.last_changed;
   const preloadMinutes = preloadOn && preloadChanged
     ? Math.max(0, Math.floor((Date.now() - new Date(preloadChanged).getTime()) / 60000)) : null;
   const preloadDuration = preloadMinutes === null ? '--' :
     `${Math.floor(preloadMinutes / 60)}u ${String(preloadMinutes % 60).padStart(2,'0')}m`;
-  const daikinOffset = num('sensor.warmtepomp_regeling_daikin_stooklijncorrectie_actueel');
-  const daikinDifference = num('number.warmtepomp_regeling_daikin_stooklijn_verschil');
-  const preloadPhase = txt('sensor.warmtepomp_regeling_buffervoorladen_actuele_fase') || 'Niet beschikbaar';
-  const wwUseDetected = on('binary_sensor.warmtepomp_regeling_ww_verbruik_gedetecteerd');
+  const daikinOffset = num('sensor.wp_role_regeling_daikin_stooklijncorrectie_actueel');
+  const daikinDifference = num('number.wp_role_regeling_daikin_stooklijn_verschil');
+  const preloadPhase = txt('sensor.wp_role_regeling_buffervoorladen_actuele_fase') || 'Niet beschikbaar';
+  const wwUseDetected = on('binary_sensor.wp_role_regeling_ww_verbruik_gedetecteerd');
 
 
   const pump = on(
-    'binary_sensor.daikin_altherma_4_circulatiepomp'
+    'binary_sensor.wp_role_daikin_circulatiepomp'
   );
 
   const cop = num(
-    'sensor.daikin_altherma_4_cop'
+    'sensor.wp_role_daikin_cop'
   );
 
   const electric = num(
-    'sensor.daikin_altherma_4_opgenomen_vermogen'
+    'sensor.wp_role_daikin_opgenomen_vermogen'
   );
 
   const thermal = num(
-    'sensor.daikin_altherma_4_thermisch_vermogen_warmtepomp'
+    'sensor.wp_role_daikin_thermisch_vermogen_warmtepomp'
   );
 
   const wpStatus = txt(
-    'sensor.daikin_altherma_4_3_wegklep_functie'
+    'sensor.wp_role_daikin_3_wegklep_functie'
   );
 
   const daikinMix = txt(
-    'sensor.daikin_altherma_4_mengklepstand'
+    'sensor.wp_role_daikin_mengklepstand'
   );
 
   const status = String(wpStatus).toLowerCase();
 
   const defrost =
-    states['binary_sensor.daikin_altherma_4_ontdooien_actief_discrete_input']?.state === 'on';
+    states['binary_sensor.wp_role_daikin_ontdooien_actief_discrete_input']?.state === 'on';
   // 1.1.22: lees bestaande ontdooihistorie via Recorder-SQL.
   // SQL levert het laatste echte AAN->UIT-paar (eindtijd + duur).
   // De oude herstelbare sensors blijven terugval bij opschonen van Recorder.
-  const sqlEndSeconds = num('sensor.wp_ontdooiing_recorder');
-  const sqlEntity = states['sensor.wp_ontdooiing_recorder'];
+  const sqlEndSeconds = num('sensor.wp_role_wp_ontdooiing_recorder');
+  const sqlEntity = states['sensor.wp_role_wp_ontdooiing_recorder'];
   const sqlEndMs = sqlEndSeconds === null ? NaN : sqlEndSeconds * 1000;
-  const savedEndRaw = states['sensor.wp_ontdooitijd_laatst_bevestigd']?.state;
+  const savedEndRaw = states['sensor.wp_role_wp_ontdooitijd_laatst_bevestigd']?.state;
   const savedEndMs = savedEndRaw && !['unknown','unavailable','none',''].includes(String(savedEndRaw).toLowerCase())
     ? Date.parse(savedEndRaw) : NaN;
   const validDefrostTime = ms =>
@@ -485,7 +487,7 @@ export function installation(states,hass){
   const sqlDuration = rawSqlDuration === null || rawSqlDuration === undefined ||
     rawSqlDuration === '' ? null : Number(rawSqlDuration);
   const validSqlDuration = Number.isFinite(sqlDuration) && sqlDuration >= 0 ? sqlDuration : null;
-  const savedDuration = num('sensor.wp_ontdooiduur_laatst_bevestigd');
+  const savedDuration = num('sensor.wp_role_wp_ontdooiduur_laatst_bevestigd');
   const lastDefrostDuration = preferSql ? validSqlDuration :
     (savedDuration === null ? validSqlDuration : savedDuration);
   const defrostDurationText = lastDefrostDuration === null ? 'Nog geen meting' :
@@ -728,7 +730,8 @@ export function installation(states,hass){
       } catch(e) {return hit?{kind:'entity',id:hit.dataset.historyId}:null;}
       let best=null,score=Infinity;
       for(const rect of overlay.querySelectorAll('rect[data-history-id]')){
-        const box=rect.getBBox();
+        // Coordinates are already stored in the markup; avoid forcing layout for every hitbox.
+        const box={x:Number(rect.getAttribute('x')),y:Number(rect.getAttribute('y')),width:Number(rect.getAttribute('width')),height:Number(rect.getAttribute('height'))};
         if(xy.x<box.x || xy.x>box.x+box.width || xy.y<box.y || xy.y>box.y+box.height) continue;
         const d=rect.dataset,x=Number(d.sourceX),y=Number(d.sourceY),w=Number(d.sourceW),h=Number(d.sourceH);
         const dx=Math.max(x-xy.x,0,xy.x-(x+w)),dy=Math.max(y-xy.y,0,xy.y-(y+h));
@@ -1141,21 +1144,21 @@ export function installation(states,hass){
 
   const wpState = id => states[id]?.state;
 const stateLabel = id => wpState(id)==='on' ? 'AAN' : wpState(id)==='off' ? 'UIT' : 'Onbekend';
-const compressorRaw = states['binary_sensor.daikin_altherma_4_compressor']?.state;
+const compressorRaw = states['binary_sensor.wp_role_daikin_compressor']?.state;
 const fanRunning = !defrost && (compressor || ((compressorRaw===undefined || ['unknown','unavailable'].includes(compressorRaw)) && pump && electric!==null && thermal!==null && electric>0 && thermal>0));
 // Visual speed estimate from electrical input, not a measured fan RPM.
-const fanUnit = states['sensor.daikin_altherma_4_opgenomen_vermogen']?.attributes?.unit_of_measurement;
+const fanUnit = states['sensor.wp_role_daikin_opgenomen_vermogen']?.attributes?.unit_of_measurement;
 const fanKw = Math.max(0,(electric??0)/(fanUnit==='W'?1000:1));
 const fanPeriod = 3200-2550*Math.min(1,fanKw/3);
-const fanPhase = (Date.now()%fanPeriod)/fanPeriod;
-const statusLabel = faultActive ? 'Storing: '+faultShort : defrost ? 'Ontdooien actief' : preloadOn ? 'Buffervat voorladen' : compressor ? (mode==='WW'?'Tapwater actief':mode==='CV'?'Ruimteverwarming actief':'Compressor actief') : wpState('binary_sensor.daikin_altherma_4_compressor')==='off'?'Compressor in rust':'Status onbekend';
+const fanPhase = lightMode?0:(Date.now()%fanPeriod)/fanPeriod;
+const statusLabel = faultActive ? 'Storing: '+faultShort : defrost ? 'Ontdooien actief' : preloadOn ? 'Buffervat voorladen' : compressor ? (mode==='WW'?'Tapwater actief':mode==='CV'?'Ruimteverwarming actief':'Compressor actief') : wpState('binary_sensor.wp_role_daikin_compressor')==='off'?'Compressor in rust':'Status onbekend';
 const accent = faultActive?'#ff7474':defrost?'#8fdaff':preloadOn?'#ffba81':'#85e7bb';
 const t = (x,y,v,size=20,color='#f2f7ff',weight=500,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${color}" stroke="#091421" stroke-opacity=".35" stroke-width=".7" paint-order="stroke">${safe(v)}</text>`;
 // Find the installed Home Assistant weather entity automatically.
 // Prefer Home/forecast_home and entities capable of returning daily forecasts.
 const whass=typeof hass!=='undefined'?hass:this.hass;
 const weatherEntities=Object.values(states).filter(e=>e?.entity_id?.startsWith('weather.') && !['unknown','unavailable'].includes(e.state));
-const preferredWeather=['weather.forecast_home','weather.home','weather.thuis'];
+const preferredWeather=['weather.wp_role_primary','weather.wp_role_secondary','weather.wp_role_tertiary'];
 const dailyWeather=weatherEntities.filter(e=>(Number(e.attributes?.supported_features)||0)&1);
 const weatherPool=dailyWeather.length?dailyWeather:weatherEntities;
 const weatherEntity=preferredWeather.map(id=>weatherPool.find(e=>e.entity_id===id)).find(Boolean)||weatherPool[0]||null;
@@ -1296,7 +1299,7 @@ const flowGeometry=d=>{
     if(!n)break;
     const v=tokens.slice(i,i+n).map(Number);i+=n;
     if(c==='M'){
-      x=v[0];y=v[1];mark(x,y);sub={d:'M'+x+' '+y,length:0};parts.push(sub);continue;
+      x=v[0];y=v[1];mark(x,y);sub={d:'M'+x+' '+y,length:0,points:lightMode?[[x,y,0]]:null};parts.push(sub);continue;
     }
     if(!sub)continue;
     const sx=x,sy=y;
@@ -1312,16 +1315,17 @@ const flowGeometry=d=>{
         const t=j/24,u=1-t;
         const px=c==='Q'?u*u*sx+2*u*t*v[0]+t*t*x:u*u*u*sx+3*u*u*t*v[0]+3*u*t*t*v[2]+t*t*t*x;
         const py=c==='Q'?u*u*sy+2*u*t*v[1]+t*t*y:u*u*u*sy+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*y;
-        sub.length+=Math.hypot(px-lx,py-ly);lx=px;ly=py;
+        sub.length+=Math.hypot(px-lx,py-ly);if(lightMode)sub.points.push([px,py,sub.length]);lx=px;ly=py;
       }
     }
+    if(lightMode&&['H','V','L'].includes(c))sub.points.push([x,y,sub.length]);
     mark(x,y);sub.d+=' '+c+v.join(' ');
   }
   return {parts,bends,bounds:`x="${minX-9}" y="${minY-9}" width="${maxX-minX+18}" height="${maxY-minY+18}"`};
 };
 // Chevrons have a crisp white centre and a softly glowing coloured halo,
 // separated by roughly the spacing used in the original illustration.
-const brightFlowArrows=[],glossyPipeLayers=[];
+const brightFlowArrows=[],glossyPipeLayers=[],lightMotions=[];
 const flowChevrons=(geometry,id,fraction=1,reverse=false,scale=1,tint='#b9eeff',distanceOffset=0)=>{
   // One common flow velocity and one fixed spacing. Short connectors
   // show only the passing arrow, then stay empty until the next arrives.
@@ -1330,6 +1334,26 @@ const flowChevrons=(geometry,id,fraction=1,reverse=false,scale=1,tint='#b9eeff',
   return geometry.parts.map(part=>{
     const length=part.length;
     if(length<4)return '';
+    if(lightMode){
+      // A few fixed chevrons on the actual path preserve the direction of flow
+      // without creating any SMIL animations or animated blur surfaces.
+      if(length<20||!part.points?.length)return '';
+      const count=Math.max(1,Math.floor(length/arrowGap)),pts=part.points;
+      if(!staticMode){
+        const dur=Math.max(.7,length/speed);
+        return Array.from({length:count},(_,i)=>`<g pointer-events="none"><animateMotion path="${part.d}" dur="${dur.toFixed(3)}s" begin="-${(i*dur/count).toFixed(3)}s" repeatCount="indefinite" keyPoints="${reverse?'1;0':'0;1'}" keyTimes="0;1" calcMode="linear" rotate="${reverse?'auto-reverse':'auto'}"/><path transform="scale(${scale})" d="M-8 -3.8 L-3.1 0 L-8 3.8 M.2 -3.8 L5.1 0 L.2 3.8" fill="none" stroke="#fff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></g>`).join('');
+      }
+      return Array.from({length:count},(_,i)=>{
+        const distance=(i+.5)*length/count;
+        const j=pts.findIndex((p,k)=>k>0&&p[2]>=distance);
+        if(j<1)return '';
+        const p=pts[j-1],q=pts[j],span=q[2]-p[2];
+        if(span<=0)return '';
+        const f=(distance-p[2])/span,x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f;
+        const angle=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI+(reverse?180:0);
+        return `<g pointer-events="none" transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${angle.toFixed(1)}) scale(${scale})"><path d="M-8 -3.8 L-3.1 0 L-8 3.8 M.2 -3.8 L5.1 0 L.2 3.8" fill="none" stroke="#fff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+      }).join('');
+    }
     const count=Math.max(1,Math.ceil(length/arrowGap));
     const duration=count*arrowGap/speed, moving=length/speed;
     const visible=Math.min(1,moving/duration),travelTime=visible.toFixed(7);
@@ -1367,6 +1391,13 @@ const flowPath=(d,active,temperature,reverse=false,fraction=1)=>{
   const rgb=pipeTempRGB(temperature),shade=(scale,white=0)=>'rgb('+rgb.map(v=>Math.round(clamp(v*scale+(255-v)*white,0,255))).join(',')+')';
   const id='flow70_'+Array.from(d).reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,2166136261).toString(36);
   const geo=flowGeometry(d),bounds=geo.bounds;
+  if(lightMode){
+    if(active){
+      brightFlowArrows.push(flowChevrons(geo,id,fraction,reverse,1,shade(1,.53)));
+      glossyPipeLayers.push(`<g pointer-events="none" fill="none" stroke-linecap="butt" stroke-linejoin="round"><path d="${d}" stroke="${shade(.44)}" stroke-width="8"/><path d="${d}" stroke="${shade(1)}" stroke-width="5.6"/><path d="${d}" stroke="${shade(1,.55)}" stroke-width="1" transform="translate(-.6 -.8)"/></g>`);
+    }
+    return '';
+  }
   const exclusion=geo.bends.map(b=>`<path d="${fittingMaskPath(b)}" stroke="black" stroke-width="18" stroke-linecap="butt" fill="none"/>`).join('');
   const mask=(suffix,width)=>`<mask id="${id}${suffix}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" ${bounds}><path d="${d}" stroke="white" stroke-width="${width}" fill="none" stroke-linecap="butt" stroke-linejoin="round"/>${exclusion}</mask>`;
   if(active){
@@ -1438,6 +1469,12 @@ const floorWaterFlow=(active,supply,ret)=>{
   };
   const id='wpFloor66',geo=flowGeometry(floorWaterRoute),bounds=geo.bounds;
   const fScale=.82;
+  if(lightMode){
+    // Use the gradients directly instead of five independently filtered/masked copies.
+    brightFlowArrows.push(flowChevrons(geo,id,1,false,.82,'#e1f8ff',235.34));
+    glossyPipeLayers.push(`<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${floorWaterRoute}" stroke="#293b44" stroke-width="8.6"/>${floorWaterSegments.map(([d],i)=>`<path d="${d}" stroke="url(#wpFloor62G${i})" stroke-width="5.7"/>`).join('')}</g>`);
+    return `<defs>${floorWaterSegments.map(gradient).join('')}</defs>`;
+  }
   brightFlowArrows.push(`<g pointer-events="none" fill="none" mask="url(#${id}ArrowMask)">${flowChevrons(geo,id,1,false,.82,'#e1f8ff',235.34)}</g>`);
   const layers=[
     {id:'rim',width:8.6,scale:.44,white:0,opacity:1,dx:0,dy:0},
@@ -1555,7 +1592,8 @@ const illuminatedTankSwatch=(x,y,w,h,values)=>{
       const [a,la]=levels[i-1],[b,lb]=levels[i];return la+(lb-la)*(p-a)/(b-a);
     }return levels[levels.length-1][1];
   };
-  const liquid=Array.from({length:101},(_,i)=>{const p=i/100;return `<stop offset="${p}" stop-color="${tone(p,brightness(p))}"/>`;}).join('');
+  const steps=lightMode?24:100;
+  const liquid=Array.from({length:steps+1},(_,i)=>{const p=i/steps;return `<stop offset="${p}" stop-color="${tone(p,brightness(p))}"/>`;}).join('');
   const causticPositions=[.23,.33,.49,.70,.86];
   const caustics=causticPositions.map((p,i)=>{
     const yy=y+h*p,light=tone(p,1.04,.42),dark=tone(p,.66),cx=x+w*(i%2?.54:.45);
@@ -1570,8 +1608,8 @@ const illuminatedTankSwatch=(x,y,w,h,values)=>{
   // Fine highlights on the curved inner glass, subtly trembling specks
   // of light in the water; no separate solid colour compartments.
   const now=Date.now()/1000;
-  const sparks=Array.from({length:56},(_,i)=>{
-    const p=(.07+(i*0.1731)% .86),px=x+9+((i*37.31)%(w-18)),phase=i*.71+now*.36;
+  const sparks=Array.from({length:lightMode?10:56},(_,i)=>{
+    const p=(.07+(i*0.1731)% .86),px=x+9+((i*37.31)%(w-18)),phase=i*.71+(lightMode?0:now*.36);
     const py=y+h*p+Math.sin(phase)*2.1;
     const op=(i%8===0?.34:.12)*(.65+.35*Math.sin(phase+1.6));
     return `<circle cx="${(px+Math.cos(phase)*.7).toFixed(2)}" cy="${py.toFixed(2)}" r="${i%8===0?.95:.43}" fill="${tone(p,1,.65)}" opacity="${Math.max(.05,op).toFixed(2)}"/>`;
@@ -1641,25 +1679,27 @@ const pumpDial=(x,y,active,speedPct=undefined)=>{
   // Only the Daikin pump has a speed input; keep the floor pump unchanged.
   const variable=speedPct!==undefined;
   const pct=Number.isFinite(speedPct)?Math.max(0,Math.min(100,speedPct)):null;
-  const running=active && (pct===null || pct>0);
+  const running=active && (pct===null || pct>0), animateRotor=running&&!lightMode;
   const period=variable&&pct!==null&&pct>0?65000/Math.max(1,pct):1470;
   const seconds=(period/1000).toFixed(3);
   let phase=(Date.now()%1470)/1470*360;
-  if(variable){
+  if(variable&&!lightMode){
     const cache=this.__wpPumpPhase42||(this.__wpPumpPhase42={});
     const now=Date.now(),prev=cache[id];
     phase=prev?((prev.phase+(prev.running?(now-prev.at)*360/prev.period:0))%360):0;
     cache[id]={phase,at:now,period,running};
   }
   const rim=active?'#51cda6':'#718596',light=active?'#b9ffdf':'#a2b3be';
+  const overlayRotor=lightMode&&running&&!staticMode;
+  if(overlayRotor)lightMotions.push(`<g transform="translate(${x} ${y})"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${seconds}s" repeatCount="indefinite"/>${[0,90,180,270].map(a=>`<path d="M0 -3C-4 -5 -8 -9 -5 -11.5C1 -14 7 -10 6 -5Q4 -2 0 -3Z" fill="#8fa7b4" stroke="#c8d6dd" stroke-width=".35" transform="rotate(${a})"/>`).join('')}</g><circle r="3.1" fill="#acbdc6" stroke="#d7e2e7" stroke-width=".5"/></g>`);
   return `<g transform="translate(${x} ${y})"><defs>
   <linearGradient id="${id}Steel" x1="0%" y1="0%" x2="95%" y2="100%"><stop stop-color="#e0e9ed"/><stop offset=".23" stop-color="#8ba1ac"/><stop offset=".51" stop-color="#293b46"/><stop offset=".75" stop-color="#718691"/><stop offset="1" stop-color="#15242c"/></linearGradient>
   <radialGradient id="${id}Well" cx="38%" cy="28%" r="80%"><stop stop-color="#426270"/><stop offset=".45" stop-color="#142d39"/><stop offset="1" stop-color="#07141d"/></radialGradient>
   <linearGradient id="${id}Blade" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#bed0d6"/><stop offset=".36" stop-color="#75919d"/><stop offset="1" stop-color="#233c4b"/></linearGradient>
   <radialGradient id="${id}Hub" cx="31%" cy="25%"><stop stop-color="#f0fafb"/><stop offset=".4" stop-color="#92a8ae"/><stop offset="1" stop-color="#364a54"/></radialGradient>
   </defs><ellipse cx="0" cy="2" rx="20" ry="19" fill="#020710" opacity=".8"/><circle r="19.5" fill="url(#${id}Steel)" stroke="#192c37" stroke-width=".8"/><circle r="16.8" fill="#0b1c25" stroke="#90a5ad" stroke-width=".7"/><circle r="15.3" fill="none" stroke="${rim}" stroke-width="1.7" opacity="${active?1:.48}"/><circle r="13.4" fill="url(#${id}Well)" stroke="#0a1a21" stroke-width="1"/>
-  <g transform="rotate(${running||variable?phase.toFixed(2):0})"><g style="${running?'transform-origin:0px 0px;animation:wpPumpRotor307 '+seconds+'s linear infinite':''}">${running?'<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="'+seconds+'s" repeatCount="indefinite"/>':''}
-  ${[0,90,180,270].map(a=>`<path d="M0 -3C-4 -5 -8 -9 -5 -11.5C1 -14 7 -10 6 -5Q4 -2 0 -3Z" fill="url(#${id}Blade)" stroke="#9aafb9" stroke-width=".35" transform="rotate(${a})"/>`).join('')}</g></g><circle r="3.1" fill="url(#${id}Hub)" stroke="#b4c6cf" stroke-width=".5"/>
+  <g transform="rotate(${!lightMode&&(running||variable)?phase.toFixed(2):0})"><g style="${animateRotor?'transform-origin:0px 0px;animation:wpPumpRotor307 '+seconds+'s linear infinite':''}">${animateRotor?'<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="'+seconds+'s" repeatCount="indefinite"/>':''}
+  ${(overlayRotor?[]:[0,90,180,270]).map(a=>`<path d="M0 -3C-4 -5 -8 -9 -5 -11.5C1 -14 7 -10 6 -5Q4 -2 0 -3Z" fill="url(#${id}Blade)" stroke="#9aafb9" stroke-width=".35" transform="rotate(${a})"/>`).join('')}</g></g><circle r="3.1" fill="url(#${id}Hub)" stroke="#b4c6cf" stroke-width=".5"/>
   <path d="M-15 -8 A17 17 0 0 1 11 -13" stroke="#e4f2f7" stroke-width="1.1" fill="none" opacity=".65"/><circle cx="11" cy="11" r="1.6" fill="${light}" opacity="${active?1:.4}"/></g>`;
 };
 // Same diameter, machined bezel and lever for both valve actuators.
@@ -1679,7 +1719,7 @@ const valveDial=(x,y,kind,angle)=>{
   const motion=cache[id];
   const f=clamp((now-motion.at)/620,0,1);
   const remaining=Math.max(0,620-(now-motion.at));
-  const shown=angle===null?0:motion.from+(motion.target-motion.from)*f;
+  const shown=angle===null?0:lightMode?angle:motion.from+(motion.target-motion.from)*f;
   const fixed=kind==='mix'?'M-8.5 0H0':'M8.5 0H0';
   return `<g transform="translate(${x} ${y})"><defs>
   <linearGradient id="${id}Metal" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#e1e9ed"/><stop offset=".22" stop-color="#a7b6bc"/><stop offset=".49" stop-color="#344b57"/><stop offset=".76" stop-color="#8298a1"/><stop offset="1" stop-color="#20333c"/></linearGradient>
@@ -1687,7 +1727,7 @@ const valveDial=(x,y,kind,angle)=>{
   <linearGradient id="${id}Arm" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#d5f3e7"/><stop offset=".42" stop-color="#83cbb9"/><stop offset="1" stop-color="#2f746a"/></linearGradient>
   </defs><ellipse cy="1.5" rx="${r+1}" ry="${r}" fill="#030b13" opacity=".85"/><circle r="${r}" fill="url(#${id}Metal)" stroke="#283e49" stroke-width=".8"/><circle r="11.4" fill="url(#${id}Face)" stroke="#b2c2c8" stroke-width=".65"/>
   <g stroke="#6b909e" stroke-width="1.2" stroke-linecap="round"><path d="M-10 0h2M10 0h-2M0 10v-2"/></g>
-  ${angle===null?'':`<path d="${fixed}" stroke="#091820" stroke-width="4.3" stroke-linecap="round"/><path d="${fixed}" stroke="url(#${id}Arm)" stroke-width="2.9" stroke-linecap="round"/><g transform="rotate(${shown.toFixed(2)})">${remaining>0 && Math.abs(shown-angle)>.05?`<animateTransform attributeName="transform" type="rotate" from="${shown.toFixed(2)}" to="${angle}" dur="${remaining/1000}s" fill="freeze"/>`:''}<path d="M0 0H8.5" stroke="#07161e" stroke-width="4.4" stroke-linecap="round"/><path d="M0 0H8.5" stroke="url(#${id}Arm)" stroke-width="2.9" stroke-linecap="round"/><path d="M2 -.7H7.3" stroke="#d7f8e9" stroke-width=".65" stroke-linecap="round"/></g>`}
+  ${angle===null?'':`<path d="${fixed}" stroke="#091820" stroke-width="4.3" stroke-linecap="round"/><path d="${fixed}" stroke="url(#${id}Arm)" stroke-width="2.9" stroke-linecap="round"/><g transform="rotate(${shown.toFixed(2)})">${!lightMode&&remaining>0 && Math.abs(shown-angle)>.05?`<animateTransform attributeName="transform" type="rotate" from="${shown.toFixed(2)}" to="${angle}" dur="${remaining/1000}s" fill="freeze"/>`:''}<path d="M0 0H8.5" stroke="#07161e" stroke-width="4.4" stroke-linecap="round"/><path d="M0 0H8.5" stroke="url(#${id}Arm)" stroke-width="2.9" stroke-linecap="round"/><path d="M2 -.7H7.3" stroke="#d7f8e9" stroke-width=".65" stroke-linecap="round"/></g>`}
   <circle r="2.6" fill="url(#${id}Metal)" stroke="#1b303a" stroke-width=".5"/><path d="M-9 -7 A11.7 11.7 0 0 1 7 -9" stroke="#e9f4f8" stroke-width=".9" fill="none" opacity=".62"/></g>`;
 };
 const glassText=(x,y,label,v,id,trend=null)=>`${historyHit(x-54,y-17,108,49,id)}${t(x,y,label,13,'#c7c7bd',500)}${t(x,y+21,fmt(v)+' °C',19,'#e1d7bc',600)}${trendBeforeText(x,y+21,trend,fmt(v)+' °C',19,'#e1d7bc')}`;
@@ -1803,24 +1843,24 @@ const footer = `<defs>
   <mask id="wp77FrostFade" maskUnits="userSpaceOnUse" x="1315" y="757" width="328" height="122"><rect x="1315" y="757" width="328" height="122" fill="url(#wp77FrostMask)"/></mask>
   </defs>
   ${cardBg(28,647,1616,94,'footerRoom')}
-  ${rooms.map(([name,cl],i)=>{const x=28+i*1616/7;const cur=name==='Woonkamer'?roomCurrent:roomValue(cl,'current_temperature');const req=name==='Woonkamer'?roomTarget:roomValue(cl,'temperature');return `${i?'<path d="M'+x+' 660v68" stroke="#456173" opacity=".8"/>':''}${lowerIcon(['sofa','shower','toilet','house','bed','bed','bed'][i],x+34,660,'#e0eaf2',31)}${t(x+80,674,name,17,'#e0eaf2',500,'start')}${heatDemandFlame(cl,x+198,652)}${t(x+80,704,fmt(cur)+' °C',27,'#ffd7a1',700,'start')}${t(x+80,726,'Gewenst',13,'#c7dae7',400,'start')}${t(x+146,726,fmt(req)+' °C',14,'#ffd7a1',500,'start')}${historyHit(x,647,1616/7,94,cl?.entity_id||'climate.arduino_ethernet_'+name.toLowerCase().replace(/ /g,'_'))}`;}).join('')}
-  ${metricNew(28,756,264,'COP','',fmt(cop,2),'#76e5a5','sensor.daikin_altherma_4_cop','leaf','metricGreen')}
-  ${metricNew(310,756,260,'Elektrisch','(opname)',pc(electric,'sensor.daikin_altherma_4_opgenomen_vermogen'),'#9fddff','sensor.daikin_altherma_4_opgenomen_vermogen','bolt','metricBlue')}
-  ${metricNew(588,756,300,'Thermisch','(afgifte)',pc(thermal,'sensor.daikin_altherma_4_thermisch_vermogen_warmtepomp'),'#ffd297','sensor.daikin_altherma_4_thermisch_vermogen_warmtepomp','heat','metricGold')}
+  ${rooms.map(([name,cl],i)=>{const x=28+i*1616/7;const cur=name==='Woonkamer'?roomCurrent:roomValue(cl,'current_temperature');const req=name==='Woonkamer'?roomTarget:roomValue(cl,'temperature');return `${i?'<path d="M'+x+' 660v68" stroke="#456173" opacity=".8"/>':''}${lowerIcon(['sofa','shower','toilet','house','bed','bed','bed'][i],x+34,660,'#e0eaf2',31)}${t(x+80,674,name,17,'#e0eaf2',500,'start')}${heatDemandFlame(cl,x+198,652)}${t(x+80,704,fmt(cur)+' °C',27,'#ffd7a1',700,'start')}${t(x+80,726,'Gewenst',13,'#c7dae7',400,'start')}${t(x+146,726,fmt(req)+' °C',14,'#ffd7a1',500,'start')}${historyHit(x,647,1616/7,94,cl?.entity_id||'climate.wp_role_room_'+name.toLowerCase().replace(/ /g,'_'))}`;}).join('')}
+  ${metricNew(28,756,264,'COP','',fmt(cop,2),'#76e5a5','sensor.wp_role_daikin_cop','leaf','metricGreen')}
+  ${metricNew(310,756,260,'Elektrisch','(opname)',pc(electric,'sensor.wp_role_daikin_opgenomen_vermogen'),'#9fddff','sensor.wp_role_daikin_opgenomen_vermogen','bolt','metricBlue')}
+  ${metricNew(588,756,300,'Thermisch','(afgifte)',pc(thermal,'sensor.wp_role_daikin_thermisch_vermogen_warmtepomp'),'#ffd297','sensor.wp_role_daikin_thermisch_vermogen_warmtepomp','heat','metricGold')}
   ${cardBg(906,756,390,124,'metricBlue')}
   ${litLowerIcon('calendar',929,769,'#9fddff',31,'#22b8ff')}${t(986,787,'Vandaag · warmte',20,'#eaf3fa',500,'start')}
   ${t(929,821,'CV (ruimteverwarming)',16,'#d0e4f2',400,'start')}${t(1276,821,fmt(thermalCvToday,2)+' kWh',20,'#e5f1fc',600,'end')}
   ${t(929,853,'WW (warm tapwater)',16,'#d0e4f2',400,'start')}${t(1276,853,fmt(thermalWwToday,2)+' kWh',20,'#e5f1fc',600,'end')}
-  ${historyHit(920,800,360,29,'sensor.wp_thermisch_cv_vandaag')}${historyHit(920,830,360,35,'sensor.wp_thermisch_ww_vandaag')}
+  ${historyHit(920,800,360,29,'sensor.wp_role_wp_thermisch_cv_vandaag')}${historyHit(920,830,360,35,'sensor.wp_role_wp_thermisch_ww_vandaag')}
   ${cardBg(1314,756,330,124,'metricBlue')}${frostTexture()}
   ${litLowerIcon('frost',1338,769,'#c0f1ff',32,'#24baff')}${t(1383,786,'Laatste ontdooiing',18,'#eaf3fa',500,'start')}
   <path d="M1479 804V862" stroke="#4f6c82" stroke-width="1"/>
   ${t(1398,817,'Geleden',15,'#cbddeb')}${t(1398,847,defrostAge,22,'#e9f4fc',500)}
   ${t(1561,817,'Duur',15,'#cbddeb')}${t(1561,847,defrostDurationText,22,'#e9f4fc',500)}
-  ${historyHit(1314,756,330,124,'sensor.wp_ontdooiing_recorder')}`;
+  ${historyHit(1314,756,330,124,'sensor.wp_role_wp_ontdooiing_recorder')}`;
 const background3D = "./asset_df100a0725c88500.webp";
 const main = `
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1672 891" style="display:block;width:100%;min-width:1050px;height:auto;font-family:Arial,sans-serif;background:#0a1623 url('${background3D}') top left / 100% auto no-repeat">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1672 891" style="display:block;width:100%;min-width:1050px;height:auto;font-family:Arial,sans-serif;background:#0a1623${lightMode?'':` url('${background3D}') top left / 100% auto no-repeat`}">
 <defs><filter id="pipeGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="panel" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#1b344a"/><stop offset="1" stop-color="#0b1c2a"/></linearGradient></defs>
 <image href="${background3D}" xlink:href="${background3D}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none"/>
 <defs>
@@ -1828,7 +1868,7 @@ const main = `
   <filter id="wpCopperEdge72" color-interpolation-filters="sRGB" x="-4%" y="-4%" width="108%" height="108%"><feGaussianBlur stdDeviation=".75"/></filter>
   <mask id="wpCopperPipeMask72" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><g filter="url(#wpCopperEdge72)"><path d="M0 525 H99" stroke="white" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M287 516 H300 Q319 516 319 537 V581 Q319 601 341 601 H1232 Q1253 601 1253 581 V542" stroke="white" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M514 514 Q537 529 549 529 H974" stroke="white" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M865 345 V529" stroke="white" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M1191 529 H1253 V470 Q1253 449 1273 449 H1345" stroke="white" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M1253 529 V541" stroke="white" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="848" y="506" width="34" height="35" rx="4" fill="white"/><rect x="1237" y="513" width="29" height="30" rx="4" fill="white"/></g></mask>
 </defs>
-<image href="${background3D}" xlink:href="${background3D}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none" mask="url(#wpCopperPipeMask72)" filter="url(#wpCopperMetal72)" pointer-events="none"/>
+${lightMode?'':`<image href="${background3D}" xlink:href="${background3D}" x="0" y="0" width="1672" height="941" preserveAspectRatio="none" mask="url(#wpCopperPipeMask72)" filter="url(#wpCopperMetal72)" pointer-events="none"/>`}
 <!-- Continuous seven-pass floor-heating meander; isolated vector overlay. -->
 <image href="./asset_cd148d0ef20d7f67.svg" x="325" y="327" width="344" height="193" preserveAspectRatio="none" pointer-events="none"/>
 <!-- The physical hardware uses the same natural-size artwork on both sides. -->
@@ -1870,9 +1910,9 @@ ${t(1264,71,weatherLabel==='Geen weerdata'?'Geen data':weatherLabel,10,'#9cc5dd'
 ${t(1296,24,'Morgen max.',13,'#c9e0f0',500,'start')}
 ${t(1296,50,fmt(weatherTomorrowHigh)+' °C',23,'#ffd7a1',600,'start')}
 ${weatherTomorrowLow!==null?t(1296,69,'Min. '+fmt(weatherTomorrowLow)+' °C',11,'#bcd3e6',500,'start'):''}
-${historyHit(1114,5,119,72,'sensor.daikin_altherma_4_buitentemperatuur','Buitentemperatuur')}
+${historyHit(1114,5,119,72,'sensor.wp_role_daikin_buitentemperatuur','Buitentemperatuur')}
 ${historyHit(1235,5,163,72,weatherId,'Weersverwachting')}
-${t(1537,64,digitalClock,64,'#ffd69b',700)}
+${lightMode?'':t(1537,64,digitalClock,64,'#ffd69b',700)}
 
 ${flowPath('M1343 334 H1339 Q1326 334 1326 312 V190 Q1326 171 1310 171',pump,wpSupply)}
 ${flowPath('M1241 171 H1226',pump,wpSupply)}
@@ -1894,29 +1934,29 @@ ${flowPath('M78 329 V174 Q78 153 99 153 H140 Q154 153 154 164',wwUseDetected,hot
 
 ${illuminatedTankSwatch(148.5,250,119.5,252,[boilerTop,boilerMid])}
 ${illuminatedTankSwatch(1010.5,265,149,267,[bufferTop,bufferMid,bufferBottom])}
-${glassText(208,274,'Boven',boilerTop,'sensor.warmtepomp_regeling_pt1000_1',boilerTopTrend)}
+${glassText(208,274,'Boven',boilerTop,'sensor.wp_role_regeling_pt1000_1',boilerTopTrend)}
 <g transform="translate(208 315)" stroke="#ffe8be" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M-9 5Q-9 -4 0 -4T9 5Z M0 -4V-9M-6 8l-3 6M0 8v6M6 8l3 6"/></g>
 ${t(208,352,'Nog douchen',14,'#fff0d6')}
 ${t(208,381,shower,28,'#ffe5ac',700)}
 ${t(208,399,'min:sec',12,'#fff0d6')}
-${glassText(208,434,'Midden',boilerMid,'sensor.daikin_altherma_4_boilertemperatuur',boilerMidTrend)}
-${glassText(1085,291,'Boven',bufferTop,'sensor.warmtepomp_regeling_pt1000_3',bufferTopTrend)}
-${glassText(1085,386,'Midden',bufferMid,'sensor.warmtepomp_regeling_pt1000_4',bufferMidTrend)}
-${glassText(1085,475,'Onder',bufferBottom,'sensor.warmtepomp_regeling_pt1000_2',bufferBottomTrend)}
+${glassText(208,434,'Midden',boilerMid,'sensor.wp_role_daikin_boilertemperatuur',boilerMidTrend)}
+${glassText(1085,291,'Boven',bufferTop,'sensor.wp_role_regeling_pt1000_3',bufferTopTrend)}
+${glassText(1085,386,'Midden',bufferMid,'sensor.wp_role_regeling_pt1000_4',bufferMidTrend)}
+${glassText(1085,475,'Onder',bufferBottom,'sensor.wp_role_regeling_pt1000_2',bufferBottomTrend)}
 ${preloadOn?t(1085,338,'Doel '+fmt(preloadTopGoal)+' °C',12,'#ffe2a1',700):''}
 ${preloadOn?t(1085,432,'Doel '+fmt(preloadMidGoal)+' °C',12,'#ffe2a1',700):''}
 
 
-${temp(142,123,hotWater,'sensor.warmtepomp_regeling_pt100_2',true,hotWaterTrend)}
-${temp(52,494,coldWater,'sensor.warmtepomp_regeling_pt100_1',false,coldWaterTrend)}
-${temp(647,278,homeSupply,'sensor.warmtepomp_regeling_pt100_4',true,homeSupplyTrend)}
-${temp(647,567,homeReturn,'sensor.warmtepomp_regeling_pt100_3',false,homeReturnTrend)}
-${temp(1300,373,wpSupply,existingEntity('sensor.daikin_altherma_4_aanvoertemperatuur_warmtewisselaar','sensor.daikin_altherma_4_wp_aanvoer_platenwarmtewisselaar'),true,wpSupplyTrend)}
-${temp(1300,419,wpReturn,existingEntity('sensor.daikin_altherma_4_wp_retour_naar_platenwarmtewisselaar','sensor.daikin_altherma_4_retourwatertemperatuur'),false,wpReturnTrend)}
-${pumpDial(778,307,floorPump)}${statusBox(778,360,pumpWaiting?'WACHT':stateLabel('binary_sensor.warmtepomp_regeling_circulatiepomp'),floorPump,'binary_sensor.warmtepomp_regeling_circulatiepomp')}
-${pumpDial(1282,171,pump,pumpPct)}${statusBox(1282,216,stateLabel('binary_sensor.daikin_altherma_4_circulatiepomp'),pump,'binary_sensor.daikin_altherma_4_circulatiepomp')}
+${temp(142,123,hotWater,'sensor.wp_role_regeling_pt100_2',true,hotWaterTrend)}
+${temp(52,494,coldWater,'sensor.wp_role_regeling_pt100_1',false,coldWaterTrend)}
+${temp(647,278,homeSupply,'sensor.wp_role_regeling_pt100_4',true,homeSupplyTrend)}
+${temp(647,567,homeReturn,'sensor.wp_role_regeling_pt100_3',false,homeReturnTrend)}
+${temp(1300,373,wpSupply,existingEntity('sensor.wp_role_daikin_aanvoertemperatuur_warmtewisselaar','sensor.wp_role_daikin_wp_aanvoer_platenwarmtewisselaar'),true,wpSupplyTrend)}
+${temp(1300,419,wpReturn,existingEntity('sensor.wp_role_daikin_wp_retour_naar_platenwarmtewisselaar','sensor.wp_role_daikin_retourwatertemperatuur'),false,wpReturnTrend)}
+${pumpDial(778,307,floorPump)}${statusBox(778,360,pumpWaiting?'WACHT':stateLabel('binary_sensor.wp_role_regeling_circulatiepomp'),floorPump,'binary_sensor.wp_role_regeling_circulatiepomp')}
+${pumpDial(1282,171,pump,pumpPct)}${statusBox(1282,216,stateLabel('binary_sensor.wp_role_daikin_circulatiepomp'),pump,'binary_sensor.wp_role_daikin_circulatiepomp')}
 ${valveDial(865,307,'mix',mixPercent===null?null:90-mixPercent*.9)}
-${statusBox(865,360,mixPercent===null?'--':fmt(mixPercent,0)+'%',true,existingEntity('sensor.warmtepomp_regeling_werkelijke_klepaansturing','sensor.warmtepomp_regeling_klepvraag'))}
+${statusBox(865,360,mixPercent===null?'--':fmt(mixPercent,0)+'%',true,existingEntity('sensor.wp_role_regeling_werkelijke_klepaansturing','sensor.wp_role_regeling_klepvraag'))}
 ${valveDial(1195,172,'switch',mode==='WW'?180:mode==='CV'?90:null)}
 <!-- The real metal bezel and its shaded face remain visible. -->
 <g transform="translate(1580.2 403.0) skewY(-6) scale(.86 1)">
@@ -1925,8 +1965,8 @@ ${valveDial(1195,172,'switch',mode==='WW'?180:mode==='CV'?90:null)}
     ${[0,60,120,180,240,300].map(a=>`<path transform="rotate(${a})" d="M0 0V-10 M-3.1 -6.2L0 -9.1L3.1 -6.2"/>`).join('')}
   </g>
 </g>
-${historyHit(1553,378,54,54,'binary_sensor.daikin_altherma_4_ontdooien_actief_discrete_input')}
-${fanRunning?`<defs>
+${historyHit(1553,378,54,54,'binary_sensor.wp_role_daikin_ontdooien_actief_discrete_input')}
+${fanRunning&&!lightMode?`<defs>
   <clipPath id="fanAperture"><ellipse cx="1452" cy="386" rx="82.5" ry="94.5"/></clipPath>
   <clipPath id="fanHubFixed"><ellipse cx="1452" cy="386" rx="15.4" ry="17.5"/></clipPath>
   <radialGradient id="fanInterior"><stop stop-color="#0c0e10"/><stop offset=".68" stop-color="#050709"/><stop offset=".91" stop-color="#17191b"/><stop offset="1" stop-color="#040506"/></radialGradient>
@@ -1955,19 +1995,31 @@ ${fanRunning?`<defs>
   <g fill="none" stroke="#777c80" stroke-width=".35" opacity=".45">${Array.from({length:12},(_,i)=>`<path d="M.6 -15V-83" transform="rotate(${i*30})"/>`).join('')}</g>
   <circle r="81.5" fill="none" stroke="#111416" stroke-width="2.1"/>
   </g><g clip-path="url(#fanHubFixed)"><use href="#fanOriginalArtwork" xlink:href="#fanOriginalArtwork"/></g></g>`:''}
-${historyHit(1360,285,185,210,'binary_sensor.daikin_altherma_4_compressor')}
+${historyHit(1360,285,185,210,'binary_sensor.wp_role_daikin_compressor')}
 
 ${t(830,627, 'Gewenste Daikin-aanvoer '+fmt(wpWanted)+' °C  ·  Debiet '+fmt(flow)+' l/min  ·  Pompsnelheid '+fmt(pumpPct,0)+'%  ·  Buffer bruikbaar '+fmt(bufferUsableEnergy,2)+' kWh',16,'#d5e6f4',600)}
 ${historyHit(400,610,245,24,wpWantedEntity,'Gewenste Daikin-aanvoer')}
 ${preloadOn?t(835,606,'Voorladen: '+preloadPhase+' · '+preloadDuration,16,'#ffb980',700):''}
 ${faultActive?t(835,590,'STORING: '+faultShort,18,'#ff7474',700):''}
 ${footer}
-${statusBox(1195,216,mode,mode!=='Onbekend','sensor.daikin_altherma_4_3_wegklep_functie')}
-<rect width="1672" height="891" fill="#000000" pointer-events="none" style="opacity:calc(1 - var(--wp-dashboard-brightness, 1));transition:opacity .45s ease"/>
-<g pointer-events="none" style="opacity:calc(.72 + .28 * var(--wp-dashboard-brightness, 1))">${glossyPipeLayers.join('')}</g>
-<g pointer-events="none">${brightFlowArrows.join('')}</g>
+${statusBox(1195,216,mode,mode!=='Onbekend','sensor.wp_role_daikin_3_wegklep_functie')}
+<g pointer-events="none">${glossyPipeLayers.join('')}</g>
+<g pointer-events="none">${lightMode?'':brightFlowArrows.join('')}</g>
 ${historyOverlay()}
 </svg>`;
+// In light mode remove remaining static blur filters as well as any
+// residual SMIL tags. Geometric shapes, gradients and hit targets remain.
+if(lightMode){
+  const staticSvg=main.replace(/\sfilter="url\([^"]+\)"/g,'')
+    .replace(/<filter\b[^>]*>[\s\S]*?<\/filter>/g,'')
+    .replace(/<(?:animate|animateMotion|animateTransform|set)\b[^>]*\/>/g,'');
+  // Keep the large static drawing on its own compositing layer. Only the
+  // inexpensive, separate vector overlay animates; the clock is HTML.
+  if(fanRunning&&!staticMode){
+    lightMotions.push(`<g transform="translate(1452 386) scale(1 1.145)"><circle r="82.5" fill="#17191b"/><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${fanPeriod/1000}s" repeatCount="indefinite"/>${[0,72,144,216,288].map(a=>`<path d="M-10 -12C-17 -31 -29 -55 -27 -74Q-7 -82 14 -75Q30 -65 26 -49C21 -29 17 -18 9 -10Q0 -13 -10 -12Z" transform="rotate(${a})" fill="#45494d" stroke="#24282b" stroke-width="1.2"/>`).join('')}</g><circle r="15.4" fill="#303438" stroke="#14181c"/><g fill="none" stroke="#151719" stroke-width="1" opacity=".8">${Array.from({length:10},(_,i)=>`<circle r="${18+i*6.8}"/>`).join('')}${Array.from({length:12},(_,i)=>`<path d="M0 -15V-82" transform="rotate(${i*30})"/>`).join('')}</g><circle r="82.5" fill="none" stroke="#111416" stroke-width="1.5"/></g>`);
+  }
+  return `<div class="wp-static-frame" style="width:100%;min-width:1050px;position:relative;overflow:visible;touch-action:pan-x pan-y pinch-zoom">${staticSvg}<svg class="wp-motion-overlay" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 891" aria-hidden="true">${brightFlowArrows.join('')}${lightMotions.join('')}</svg><span data-wp-clock="" class="wp-clock-overlay">${digitalClock}</span></div>`;
+}
 return `<div style="width:100%;overflow:visible;touch-action:pan-x pan-y pinch-zoom"><style>@keyframes wpRotor304 { from { transform:rotate(0deg); } to { transform:rotate(360deg); } } @keyframes wpPumpRotor307 { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }</style>${main}</div>`;
 
 
@@ -1975,7 +2027,7 @@ return `<div style="width:100%;overflow:visible;touch-action:pan-x pan-y pinch-z
 
 export function verkeerLabel(states,entity){
 
-  const current = states['sensor.route_sitske_verkeersvertraging'];
+  const current = states['sensor.wp_role_traffic_verkeersvertraging'];
   const raw = current?.state;
   if (raw === undefined || raw === null || ['unknown', 'unavailable', ''].includes(String(raw))) return 'Geen gegevens';
   const delay = Number(raw);
@@ -1997,7 +2049,7 @@ export function muziekLabel(states,entity){
 
 export function musicLogo(states,entity){
 
-  const player = states['media_player.unnamed_room_unnamed_room'];
+  const player = states['media_player.wp_role_sonos'];
   const uri = String(player?.attributes?.media_content_id || '').toLowerCase();
   if (uri.includes('srgstr08') || uri.includes('skyradio')) {
     return `<img src="./asset_e5b412829aadf492.png" style="width:47px;height:47px;object-fit:contain;vertical-align:middle;border-radius:4px;" />`;
@@ -2012,20 +2064,11 @@ export function musicLogo(states,entity){
 
 export function woonkamerlichtLabel(states,entity){
 
-  const status = states['light.woonkamer_woonkamer']?.state;
+  const status = states['light.wp_role_room_light']?.state;
   if (status === 'on') return 'Aan';
   if (status === 'off') return 'Uit';
   return 'Onbekend';
 
 }
 
-export function brightness(states){
-  const lightState = states['light.woonkamer_woonkamer']?.state;
-  const outsideDark = states['sun.sun']?.state === 'below_horizon';
-  const awake = Date.now() < (this.__wpAwakeUntil341 || 0);
-  if (awake) return '1';
-  if (lightState === 'on') return '0.50';
-  if (lightState === 'off' && outsideDark) return '0.20';
-  return '1';
-
-}
+export function brightness(){return '1';}

@@ -1,10 +1,23 @@
-WARMTEPOMPCENTRALE 1.0.6 — Home Assistant-app (Intel NUC / amd64)
+WARMTEPOMPCENTRALE 1.0.7 — Home Assistant-app (Intel NUC / amd64)
 Gebaseerd op het werkende dashboard 3.0.78.
 
-UPDATE VAN 1.0.5
+UPDATE VAN 1.0.6
 Stop de app, vervang de volledige map warmtepompcentrale in /addons,
 herlaad de app-winkel, kies Update en start de app opnieuw.
 Ververs daarna de webinterface volledig. Instellingen blijven behouden.
+
+WIJZIGINGEN 1.0.7 — ANDROID / WOONKAMERSCHERM
+- Automatische lichte weergave voor Android, touchscreens en apparaten met beperkte animaties.
+- Lichte geanimeerde pijlen, pompen en ventilator in een aparte overlay; actuele klepstanden, geen SVG-blurfilters.
+- Minder lagen, maskers en tankgradientstops; hetzelfde schema en dezelfde bediening.
+- Geen zware hertekening wanneer waarden ongewijzigd zijn (maximaal eenmaal per minuut); de klok staat los van de SVG.
+- Configuratie 'weergave': auto (standaard), licht, statisch (zonder beweging), volledig. Opslaan en app herstarten.
+- Volledige animaties op gewone desktop bij auto; eventueel per browser via ?weergave=volledig of ?weergave=licht.
+- Status onderaan meldt 'lichte weergave' indien actief.
+- Alle 91 entiteitskoppelingen gebruiken neutrale interne rollen; de echte
+  entiteits-ID's worden uitsluitend uit de Home Assistant-opties gelezen.
+- Bestaande configuratiegroepen en veldsleutels zijn behouden. Geen migratie
+  van ingevulde waarden nodig. Het rolbestand bevat geen echte entiteits-ID's.
 
 WIJZIGINGEN 1.0.6
 - Oude pagina Technische details en beide tabbladknoppen volledig verwijderd.

@@ -17,13 +17,14 @@ from spotify_account import SpotifyAccount, SpotifyError
 WEB = pathlib.Path(__file__).parent / "web"
 TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 BASE = "http://supervisor/core/api"
-IDS = set(json.loads((WEB / "entities.json").read_text(encoding="utf-8")))
-# Stable drawing identifiers; the options file maps them to real HA IDs.
-CONFIG_IDS = {i for i in IDS if not i.endswith("_") and i not in ("media_player.play_media", "sun.sun")}
-PREFIXES = ("sensor.warmtepomp_regeling_", "sensor.daikin_altherma_4_", "climate.", "weather.", "sensor.route_sitske_")
-PLAYER = "media_player.unnamed_room_unnamed_room"
-SPOTIFY = "media_player.spotify_mspanjersberg"
-LIGHT = "light.woonkamer_woonkamer"
+# The drawing uses internal roles, not Home Assistant entity IDs.
+# The catalog maps each role to the corresponding existing option key via a
+# stable fingerprint. Only /data/options.json supplies actual entity IDs.
+CATALOG = json.loads((WEB / "entities.json").read_text(encoding="utf-8"))
+CONFIG_IDS = set(CATALOG)
+PLAYER = "media_player.wp_role_sonos"
+SPOTIFY = "media_player.wp_role_spotify"
+LIGHT = "light.wp_role_room_light"
 RADIO = {
     "x-rincon-mp3radio://icecast-qmusicnl-cdp.triple-it.nl/Joe_nl.mp3",
     "x-rincon-mp3radio://playerservices.streamtheworld.com/api/livestream-redirect/SRGSTR08.mp3",
@@ -36,65 +37,93 @@ SPOTIFY_ACCOUNT = SpotifyAccount(os.environ.get("WP_SPOTIFY_ACCOUNT", "/data/spo
 STATIC = {"index.html", "app.js", "patch.js", "drawing.js", "style.css", "popups.json"}
 ENTITY_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_]+$")
 
-def entity_group(entity):
-    if "daikin_altherma_4_" in entity:
-        return "daikin"
-    if "warmtepomp_regeling_" in entity or "buffer_actueel_" in entity:
-        return "regeling"
-    if entity.startswith(("climate.", "switch.arduino_ethernet_")) or "xiaomi_klimaat" in entity:
-        return "ruimtes"
-    if entity.startswith("sensor.wp_") or (entity.startswith("sensor.warmtepomp_") and not entity.startswith("sensor.warmtepomp_regeling_")):
-        return "statistieken"
-    return "overig"
-
-def load_entity_map(path=None):
+def read_options(path=None):
     path = pathlib.Path(path or os.environ.get("WP_OPTIONS_PATH", "/data/options.json"))
     options = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     if not isinstance(options, dict):
         raise ValueError("Ongeldige add-onconfiguratie")
-    result = {}
-    for canonical in sorted(CONFIG_IDS):
-        group = entity_group(canonical)
+    return options
+
+def option_fingerprint(key):
+    # FNV-1a, stable across Python and JavaScript. Not used for security.
+    value = 2166136261
+    for byte in key.encode("utf-8"):
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return f"{value:08x}"
+
+def load_entity_map(path=None):
+    options = read_options(path)
+    groups = {}
+    for group in {item["group"] for item in CATALOG.values()}:
         values = options.get(group, {})
         if not isinstance(values, dict):
             raise ValueError("Ongeldige configuratiegroep: " + group)
-        key = canonical.replace(".", "__", 1)
-        actual = values.get(key, canonical)
+        groups[group] = {option_fingerprint(k): v for k, v in values.items()}
+    result = {}
+    for role, item in CATALOG.items():
+        actual = groups[item["group"]].get(item["key"])
         if actual is None or actual in ("", "uit"):
-            result[canonical] = None
+            result[role] = None
         elif (isinstance(actual, str) and ENTITY_RE.fullmatch(actual)
-              and actual.split(".", 1)[0] == canonical.split(".", 1)[0]):
-            result[canonical] = actual
+              and actual.split(".", 1)[0] == role.split(".", 1)[0]):
+            result[role] = actual
         else:
-            raise ValueError("Ongeldige entiteit of domein in " + group + "." + key)
+            raise ValueError("Ongeldige entiteit of domein voor " + role)
     return result
 
 ENTITY_MAP = load_entity_map()
+DISPLAY_MODE = read_options().get("weergave", "auto")
+if DISPLAY_MODE not in ("auto", "licht", "statisch", "volledig"):
+    DISPLAY_MODE = "auto"
 CONFIGURED_TARGETS = {v for v in ENTITY_MAP.values() if v}
-
-def allowed_entity(entity):
-    if not isinstance(entity, str) or not ENTITY_RE.fullmatch(entity):
-        return False
-    if entity in ENTITY_MAP:
-        return ENTITY_MAP[entity] is not None
-    # Retain read-only discovery for existing fallback sensors and weather.
-    return entity in IDS or entity.startswith(PREFIXES)
+DISCOVERED_MAP = {}
 
 def actual_entity(entity):
-    if not allowed_entity(entity):
+    if not isinstance(entity, str) or not ENTITY_RE.fullmatch(entity):
         raise ValueError("Entiteit niet gekoppeld")
-    return ENTITY_MAP.get(entity, entity)
+    actual = ENTITY_MAP.get(entity) if entity in ENTITY_MAP else DISCOVERED_MAP.get(entity)
+    if not actual:
+        raise ValueError("Entiteit niet gekoppeld")
+    return actual
+
+def allowed_entity(entity):
+    try:
+        actual_entity(entity)
+        return True
+    except ValueError:
+        return False
 
 def mapped_states(records):
+    global DISCOVERED_MAP
     actual = {s["entity_id"]: s for s in records if isinstance(s, dict) and isinstance(s.get("entity_id"), str)}
     result = {}
-    # Do not let an old, replaced ID override its configured alias.
-    for canonical, target in ENTITY_MAP.items():
+    discovered = {}
+    for role, target in ENTITY_MAP.items():
         if target and target in actual:
-            result[canonical] = dict(actual[target], entity_id=canonical)
+            result[role] = dict(actual[target], entity_id=role)
+    # Derive additional sensor prefixes from configured real IDs only.
+    # No household-specific prefixes are embedded in the code.
+    prefixes = set()
+    for prefix in ("sensor.wp_role_daikin_", "sensor.wp_role_regeling_", "sensor.wp_role_traffic_"):
+        for role, target in ENTITY_MAP.items():
+            if role.startswith(prefix) and target:
+                suffix = role[len(prefix):]
+                if suffix and target.endswith("_" + suffix):
+                    prefixes.add((target[:-len(suffix)], prefix))
     for entity, state in actual.items():
-        if (entity not in ENTITY_MAP and entity not in CONFIGURED_TARGETS and allowed_entity(entity)):
-            result[entity] = state
+        if entity in CONFIGURED_TARGETS or not ENTITY_RE.fullmatch(entity):
+            continue
+        role = None
+        for source, prefix in sorted(prefixes, key=lambda pair: -len(pair[0])):
+            if entity.startswith(source):
+                role = prefix + entity[len(source):]
+                break
+        if not role and entity.startswith("weather."):
+            role = "weather.wp_role_discovery_" + option_fingerprint(entity)
+        if role and role not in ENTITY_MAP and role not in discovered:
+            discovered[role] = entity
+            result[role] = dict(state, entity_id=role)
+    DISCOVERED_MAP = discovered
     return result
 
 def ha(path, data=None, timeout=8):
@@ -117,7 +146,7 @@ def states():
                 CACHE["online"] = True
             except Exception:
                 CACHE["online"] = False
-        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": ENTITY_MAP}
+        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": {**ENTITY_MAP, **DISCOVERED_MAP}, "display_mode": DISPLAY_MODE}
 
 def forecast(entity, kind):
     if not allowed_entity(entity) or not entity.startswith("weather.") or kind not in ("daily", "hourly"):
@@ -201,9 +230,9 @@ def service(domain, action, entity, params):
             raise ValueError("Deze muziekactie is niet toegestaan")
     elif domain in ("climate","number","switch") and allowed_entity(entity) and entity.startswith(domain+"."):
         # Match only original room controls and the existing explicit number/switch entities.
-        if domain == "climate" and (entity not in CONFIG_IDS or not entity.startswith("climate.arduino_ethernet_")):
+        if domain == "climate" and (entity not in CONFIG_IDS or not entity.startswith("climate.wp_role_room_")):
             raise ValueError("Niet gekoppelde thermostaat")
-        if domain != "climate" and entity not in IDS:
+        if domain != "climate" and entity not in CONFIG_IDS:
             raise ValueError("Niet gekoppelde bediening")
         live=ha("/states/"+target)
         attr=live.get("attributes",{})
@@ -309,5 +338,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.6 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.0.7 - Ingress op 8099")
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()

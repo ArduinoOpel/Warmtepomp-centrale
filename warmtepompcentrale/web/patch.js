@@ -29,8 +29,8 @@ function sameAnimation(a,b){
 }
 // An animation added inside an SVG already ticking for minutes must start
 // relative to the SVG's current timeline, not at time zero.
-function fresh(node,parent,replaces=null){
-  const n=node.cloneNode(true),existingSvg=parent.nodeType===1?(parent.localName==='svg'?parent:parent.closest('svg')):null;
+function fresh(node,parent,replaces=null,staticMode=false){
+  const n=node.cloneNode(true),existingSvg=!staticMode&&parent.nodeType===1?(parent.localName==='svg'?parent:parent.closest('svg')):null;
   if(existingSvg&&n.nodeType===1){
     const t=existingSvg.getCurrentTime?.();
     if(Number.isFinite(t)&&t>0.1){
@@ -43,8 +43,8 @@ function fresh(node,parent,replaces=null){
   }
   if(replaces)replaces.replaceWith(n);else parent.append(n);
 }
-function patchNode(a,b){
-  if(!compatible(a,b)){fresh(b,a.parentNode,a);return}
+function patchNode(a,b,staticMode=false){
+  if(!compatible(a,b)){fresh(b,a.parentNode,a,staticMode);return}
   if(a.isEqualNode(b))return;
   if(a.nodeType===3||a.nodeType===8){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
   if(a.nodeType!==1)return;
@@ -54,16 +54,16 @@ function patchNode(a,b){
     if(!sameAnimation(a,b))fresh(b,a.parentNode,a);
     return;
   }
-  const rotorA=continuousRotor(a),rotorB=continuousRotor(b);
+  const rotorA=staticMode?null:continuousRotor(a),rotorB=staticMode?null:continuousRotor(b);
   syncAttributes(a,b,!!rotorA&&rotorA===rotorB);
-  patchChildren(a,b);
+  patchChildren(a,b,staticMode);
 }
-function patchChildren(a,b){
+function patchChildren(a,b,staticMode=false){
   const desired=Array.from(b.childNodes);
   for(let i=0;i<desired.length;i++){
     const current=a.childNodes[i],next=desired[i];
-    if(!current){fresh(next,a);continue}
-    patchNode(current,next);
+    if(!current){fresh(next,a,null,staticMode);continue}
+    patchNode(current,next,staticMode);
   }
   while(a.childNodes.length>desired.length)a.lastChild.remove();
 }
@@ -71,7 +71,7 @@ export function patchMarkup(root,markup){
   if(root.__lastMarkup===markup)return;
   // Parsing off-screen does not create rendered layers. The visible SVG stays in place.
   const template=document.createElement('template');template.innerHTML=markup;
-  patchChildren(root,template.content);root.__lastMarkup=markup;
+  patchChildren(root,template.content,Boolean(root.__wpStatic));root.__lastMarkup=markup;
 }
 export function suspendAnimations(root,suspended){
   for(const svg of root.querySelectorAll('svg')){

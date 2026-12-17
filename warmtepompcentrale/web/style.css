@@ -57,3 +57,13 @@ dialog{max-width:min(760px,95vw);max-height:90vh;width:100%;border:1px solid #50
 /* Old drawing uses both CSS and SVG SMIL rotors; avoid duplicate animation. */
 #installation-drawing g[style*='animation:wpRotor304'],#installation-drawing g[style*='animation:wpPumpRotor307']{animation:none!important}
 #installation-page{--wp-dashboard-brightness:1!important}
+
+/* Static mode is active from the first Android/touchscreen render. */
+.low-power-display #installation-drawing svg *{animation:none!important;transition:none!important}
+.low-power-display .quick-btn .icon svg{filter:none}
+.low-power-display .quick-btn,.low-power-display .quickbar{box-shadow:none}
+
+/* Isolate the moving graphics and the independent seconds clock from the large static drawing. */
+.wp-static-frame>svg:first-child{transform:translateZ(0)}
+.wp-motion-overlay{position:absolute;inset:0;width:100%;height:auto;display:block;pointer-events:none;transform:translateZ(0);contain:paint}
+.wp-clock-overlay{position:absolute;left:91.9258%;top:5.05%;transform:translate3d(-50%,-50%,0);font:700 40px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;color:#ffd69b;text-shadow:0 1px 1px #091421;white-space:nowrap;pointer-events:none;contain:layout paint style}

@@ -1,7 +1,7 @@
-import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.6';
-import * as draw from './drawing.js?v=1.0.6';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.7';
+import * as draw from './drawing.js?v=1.0.7';
 const $=id=>document.getElementById(id);
-const PLAYER='media_player.unnamed_room_unnamed_room', LIGHT='light.woonkamer_woonkamer', TRAFFIC='sensor.route_sitske_verkeersvertraging';
+const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
 let entityMap={};
 const actualEntity=id=>Object.prototype.hasOwnProperty.call(entityMap,id)?entityMap[id]:id;
@@ -15,11 +15,23 @@ let connected=false, loaded=false, polling=false, popupConfig={}, modalGeneratio
 const installationDrawing=$('installation-drawing');
 // Separate network, clock and expensive SVG work. Touch displays get a longer
 // graphics interval, with automatic backoff on slower browsers.
-const touchDisplay=(navigator.maxTouchPoints||0)>0||window.matchMedia('(any-pointer: coarse)').matches;
-const POLL_MS=3000, BASE_RENDER_MS=touchDisplay?10000:5000;
-let renderInterval=BASE_RENDER_MS,lastRendered=0,renderTimer=0,idleRender=null,resumeTimer=0;
+const touchDisplay=(navigator.maxTouchPoints||0)>0||Boolean(window.matchMedia?.('(any-pointer: coarse)')?.matches);
+const androidDisplay=/Android/i.test(navigator.userAgent||'');
+const reducedMotion=Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+const automaticLight=androidDisplay||touchDisplay||reducedMotion;
+const requestedMode=new URLSearchParams(location.search).get('weergave');
+const POLL_MS=3000;
+let lightMode=automaticLight,staticMode=false,renderInterval=lightMode?10000:5000,lastRendered=0,renderTimer=0,idleRender=null,resumeTimer=0;
+let stateSignature='',lastRenderedSignature='',clockNode=null;
 const clockFormat=new Intl.DateTimeFormat('nl-NL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-document.documentElement.classList.toggle('low-power-display',touchDisplay);
+function applyDisplayMode(value){
+  const mode=['licht','statisch','volledig'].includes(requestedMode)?requestedMode:['auto','licht','statisch','volledig'].includes(value)?value:'auto';
+  const next=mode==='licht'||mode==='statisch'||(mode==='auto'&&automaticLight), nextStatic=mode==='statisch';
+  if(lightMode!==next||staticMode!==nextStatic){lightMode=next;staticMode=nextStatic;renderInterval=lightMode?10000:5000;lastRendered=0;lastRenderedSignature='';cancelRender();}
+  installationDrawing.__wpLightMode=lightMode;installationDrawing.__wpStatic=staticMode;
+  document.documentElement.classList.toggle('low-power-display',lightMode);
+}
+applyDisplayMode('auto');
 const fmt=v=>v==null?'—':String(v);
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,options={}){
@@ -72,6 +84,7 @@ function interactionBusy(){
   return activePointers.size>0||Date.now()<resumeAt||$('modal').open||!!parentOverlay;
 }
 function syncAnimationState(){
+  if(staticMode)return; // No active animation nodes to pause in static mode.
   const paused=document.hidden||interactionBusy();
   if(installationDrawing.classList.contains('animations-suspended')!==paused)suspendAnimations(installationDrawing,paused);
 }
@@ -85,7 +98,10 @@ function cancelRender(){
 }
 function scheduleRender(){
   if(!loaded||document.hidden||interactionBusy()||renderTimer||idleRender!==null)return;
-  const wait=Math.max(0,lastRendered+renderInterval-Date.now());
+  // When nothing visible has changed, redraw at most once a minute for
+  // weather, elapsed durations and trends. The independent clock still runs.
+  const period=lightMode&&lastRenderedSignature===stateSignature?60000:renderInterval;
+  const wait=Math.max(0,lastRendered+period-Date.now());
   renderTimer=setTimeout(()=>{
     renderTimer=0;
     if(document.hidden||interactionBusy())return;
@@ -98,6 +114,7 @@ function resumeDrawing(){
   resumeTimer=setTimeout(()=>{syncAnimationState();if(!document.hidden&&!interactionBusy()&&loaded)refreshQuick();scheduleRender()},Math.max(0,resumeAt-Date.now())+20);
 }
 document.addEventListener('pointerdown',e=>{
+  if(e.isPrimary===true)activePointers.clear();
   activePointers.add(e.pointerId);
   cancelRender();syncAnimationState();
 },{capture:true,passive:true});
@@ -111,9 +128,8 @@ window.addEventListener('focus',()=>{activePointers.clear();resumeAt=Date.now()+
 function updateClock(){
   if(document.hidden||interactionBusy())return;
   const time=clockFormat.format(new Date());
-  for(const node of installationDrawing.querySelectorAll('[data-wp-clock],text[x="1537"][y="64"]')){
-    if(node.textContent.trim()!==time)node.textContent=time;
-  }
+  if(!clockNode||!clockNode.isConnected)clockNode=installationDrawing.querySelector('[data-wp-clock],text[x="1537"][y="64"]');
+  if(clockNode&&clockNode.textContent.trim()!==time)clockNode.textContent=time;
 }
 function render(force=false){
   if(document.hidden||!loaded)return;
@@ -126,9 +142,12 @@ function render(force=false){
   try{
     const html=draw.installation.call(page,states,hass);
     patchMarkup(page,html);
+    clockNode=page.querySelector('[data-wp-clock],text[x="1537"][y="64"]');
+    if(lightMode&&clockNode){const w=page.firstElementChild?.offsetWidth;if(w)clockNode.style.fontSize=(64*w/1672)+'px';}
+    lastRenderedSignature=stateSignature;
     if(Math.abs(scroll.scrollLeft-x)>1)scroll.scrollLeft=x;
     // Newly inserted SVGs must also respect the paused state.
-    if(document.hidden||interactionBusy())suspendAnimations(page,true);
+    if(!staticMode&&(document.hidden||interactionBusy()))suspendAnimations(page,true);
     if(!interactionBusy())refreshQuick();
     updateClock();
   }catch(e){console.error('Tekening',e);$('connection').textContent='Fout in tekening';$('connection').classList.add('off')}
@@ -137,7 +156,8 @@ function render(force=false){
     const cost=performance.now()-started;
     if(cost>100){
       renderInterval=Math.min(20000,Math.max(renderInterval,Math.ceil(cost*80/1000)*1000,10000));
-      document.documentElement.classList.add('low-power-display');
+      // Keep explicitly selected full mode intact. Slow full-mode redraws
+      // already back off; Android is in static mode from the first render.
     }
   }
 }
@@ -148,8 +168,17 @@ async function poll(){
     for(const id of Object.keys(states))if(!(id in data.states))delete states[id];
     Object.assign(states,data.states);
     entityMap=data.entity_map||{};
+    applyDisplayMode(data.display_mode||'auto');
+    // Ignore transport timestamps that change when values stay identical.
+    // Last-changed and attributes still matter to durations, thermostat and history.
+    if(lightMode){
+      const nextSignature=JSON.stringify(Object.keys(states).sort().map(id=>{
+        const s=states[id];return [id,s.state,s.last_changed,s.attributes];
+      }));
+      if(nextSignature!==stateSignature){stateSignature=nextSignature;cancelRender();}
+    }
     const first=!loaded;loaded=true;connected=data.online;
-    const status=connected?'● Live':'● HA niet bereikbaar';
+    const status=connected?(staticMode?'● Live · statische weergave':lightMode?'● Live · lichte weergave':'● Live'):'● HA niet bereikbaar';
     if($('connection').textContent!==status)$('connection').textContent=status;
     $('connection').classList.toggle('off',!connected);
     if(!document.hidden){
@@ -309,9 +338,9 @@ function traffic(){
     const s=states[TRAFFIC];status.textContent=entityAvailable(s)?draw.verkeerLabel(states,s):'Verkeersgegevens niet beschikbaar';
     details.replaceChildren();
     for(const [id,item] of Object.entries(states)){
-      if(!id.startsWith('sensor.route_sitske_')||id===TRAFFIC)continue;
+      if(!id.startsWith('sensor.wp_role_traffic_')||id===TRAFFIC)continue;
       if(['unknown','unavailable'].includes(item.state))continue;
-      line(details,(item.attributes?.friendly_name||id.replace('sensor.route_sitske_','').replace(/_/g,' '))+': '+item.state+' '+(item.attributes?.unit_of_measurement||''),'traffic-detail');
+      line(details,(item.attributes?.friendly_name||id.replace('sensor.wp_role_traffic_','').replace(/_/g,' '))+': '+item.state+' '+(item.attributes?.unit_of_measurement||''),'traffic-detail');
     }
     for(const [k,v] of Object.entries(s?.attributes||{})){
       if(['friendly_name','icon','device_class','state_class','unit_of_measurement'].includes(k))continue;
@@ -336,7 +365,7 @@ function catalogUri(id){
   return url?'spotify:'+url[1]+':'+url[2]:null;
 }
 async function browseTree(provider,node){
-  const entity=provider==='spotify'?'media_player.spotify_mspanjersberg':PLAYER;
+  const entity=provider==='spotify'?'media_player.wp_role_spotify':PLAYER;
   const id=node?.media_content_id||'',type=node?.media_content_type||'';
   try{
     return await api('spotify/browse?provider='+provider+'&id='+encodeURIComponent(id)+'&type='+encodeURIComponent(type));
@@ -344,7 +373,8 @@ async function browseTree(provider,node){
     // Compatibility with HA versions exposing browse_media through WebSocket only.
     const ha=homeAssistant();
     if(!ha?.hass?.callWS)throw original;
-    const cmd={type:'media_player/browse_media',entity_id:entity};
+    const target=actualEntity(entity);if(!target)throw original;
+    const cmd={type:'media_player/browse_media',entity_id:target};
     if(id&&type){cmd.media_content_id=id;cmd.media_content_type=type}
     return await ha.hass.callWS(cmd);
   }
@@ -610,7 +640,7 @@ async function openEntity(id,local=false){
   const e=states[id],p=showModal(e?.attributes?.friendly_name||id),gen=modalGeneration;
   line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,actualEntity(id)||'Niet gekoppeld');
   const a=e?.attributes||{},domain=id.split('.')[0];
-  if(domain==='climate'&&id.startsWith('climate.arduino_ethernet_')){
+  if(domain==='climate'&&id.startsWith('climate.wp_role_room_')){
     if(Number.isFinite(a.min_temp)&&Number.isFinite(a.max_temp)){
       const rangeBox=document.createElement('div');rangeBox.className='controls';
       const input=document.createElement('input');input.type='number';input.min=a.min_temp;input.max=a.max_temp;input.step=a.target_temp_step||0.5;input.value=a.temperature??a.min_temp;input.setAttribute('aria-label','Gewenste temperatuur');
