@@ -1,5 +1,6 @@
-import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.7';
-import * as draw from './drawing.js?v=1.0.7';
+import {buildThermostat,roomTitle} from './thermostat.js?v=1.0.8';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.8';
+import * as draw from './drawing.js?v=1.0.8';
 const $=id=>document.getElementById(id);
 const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
@@ -266,7 +267,7 @@ async function nativeCardPopup(config){
   }catch(e){console.warn('Native HA kaart niet beschikbaar',e);return false}
 }
 function showModal(title){
-  modalRefresh=null;const modal=$('modal');$('modal-feedback').hidden=true;$('modal-title').textContent=title;$('modal-content').replaceChildren();modalGeneration++;
+  modalRefresh=null;const modal=$('modal');modal.classList.remove('thermostat-dialog');$('modal-feedback').hidden=true;$('modal-title').textContent=title;$('modal-content').replaceChildren();modalGeneration++;
   if(!modal.open)modal.showModal();cancelRender();syncAnimationState();return $('modal-content');
 }
 $('close').onclick=()=>$('modal').close();
@@ -635,22 +636,24 @@ function lights(){
   modalRefresh=update;update();
 }
 function localTime(v){const x=new Date(v);return Number.isNaN(+x)?'—':x.toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function openThermostat(id){
+  const p=showModal(roomTitle(id)),gen=modalGeneration;
+  $('modal').classList.add('thermostat-dialog');
+  const view=buildThermostat(p,{
+    getState:()=>states[id],available:()=>entityAvailable(states[id]),
+    linked:()=>Boolean(entityMap[id]),isOpen:()=>modalGeneration===gen&&$('modal').open,
+    send:(action,data)=>service('climate',action,id,data),
+    history:hours=>api('thermostat/history?entity='+encodeURIComponent(id)+'&hours='+hours)
+  });
+  modalRefresh=view.refresh;
+}
 async function openEntity(id,local=false){
+  if(id.startsWith('climate.wp_role_room_'))return openThermostat(id);
   if(!local&&nativeMoreInfo(id))return;
   const e=states[id],p=showModal(e?.attributes?.friendly_name||id),gen=modalGeneration;
   line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,actualEntity(id)||'Niet gekoppeld');
   const a=e?.attributes||{},domain=id.split('.')[0];
-  if(domain==='climate'&&id.startsWith('climate.wp_role_room_')){
-    if(Number.isFinite(a.min_temp)&&Number.isFinite(a.max_temp)){
-      const rangeBox=document.createElement('div');rangeBox.className='controls';
-      const input=document.createElement('input');input.type='number';input.min=a.min_temp;input.max=a.max_temp;input.step=a.target_temp_step||0.5;input.value=a.temperature??a.min_temp;input.setAttribute('aria-label','Gewenste temperatuur');
-      rangeBox.append(input,button('Temperatuur instellen',()=>{if(input.reportValidity())service('climate','set_temperature',id,{temperature:Number(input.value)})}));p.append(rangeBox)
-    }
-    if(Array.isArray(a.hvac_modes)){
-      const row=document.createElement('div');row.className='controls';
-      for(const mode of a.hvac_modes)row.append(button(mode,()=>service('climate','set_hvac_mode',id,{hvac_mode:mode}),e.state===mode));p.append(row)
-    }
-  }else if(domain==='number'&&Number.isFinite(a.min)&&Number.isFinite(a.max)){
+  if(domain==='number'&&Number.isFinite(a.min)&&Number.isFinite(a.max)){
     const row=document.createElement('div');row.className='controls';const input=document.createElement('input');input.type='number';input.min=a.min;input.max=a.max;input.step=a.step||'any';input.value=e.state;
     row.append(input,button('Instellen',()=>{if(input.reportValidity())service('number','set_value',id,{value:Number(input.value)})}));p.append(row);
   }else if(domain==='switch'){

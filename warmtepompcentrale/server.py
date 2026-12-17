@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import logging
+import math
 import mimetypes
 import os
 import pathlib
@@ -34,7 +35,7 @@ LOCK = threading.Lock()
 CACHE = {"states": {}, "updated": 0.0, "last_attempt": 0.0, "online": False}
 FORECAST = {}
 SPOTIFY_ACCOUNT = SpotifyAccount(os.environ.get("WP_SPOTIFY_ACCOUNT", "/data/spotify_account.json"))
-STATIC = {"index.html", "app.js", "patch.js", "drawing.js", "style.css", "popups.json"}
+STATIC = {"index.html", "app.js", "thermostat.js", "patch.js", "drawing.js", "style.css", "popups.json"}
 ENTITY_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_]+$")
 
 def read_options(path=None):
@@ -268,6 +269,58 @@ def history(entity,hours):
     result=ha(path, timeout=20)
     return [{"state":e.get("state"),"time":e.get("last_changed") or e.get("last_updated")} for e in (result[0] if result else [])]
 
+def finite_temp(value):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return None
+    return value
+
+def thermostat_history(entity, hours):
+    if entity not in CONFIG_IDS or not entity.startswith("climate.wp_role_room_") or hours not in (6, 24, 72, 168):
+        raise ValueError("Ongeldige thermostaat of periode")
+    target = actual_entity(entity)
+    end = dt.datetime.now(dt.timezone.utc)
+    start = end - dt.timedelta(hours=hours)
+    path = "/history/period/" + urllib.parse.quote(start.isoformat(), safe="") + "?" + urllib.parse.urlencode({
+        "filter_entity_id": target, "end_time": end.isoformat(), "significant_changes_only": "0"
+    })
+    result = ha(path, timeout=30)
+    raw = []
+    for record in (result[0] if result else []):
+        try:
+            when = dt.datetime.fromisoformat((record.get("last_updated") or record.get("last_changed")).replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if when > end:
+            continue
+        attrs = record.get("attributes") or {}
+        if record.get("state") in ("unavailable", "unknown"):
+            attrs = {}
+        raw.append([max(when, start).timestamp()*1000, finite_temp(attrs.get("current_temperature")), finite_temp(attrs.get("temperature"))])
+    raw.sort(key=lambda p: p[0])
+    points = []
+    for p in raw:
+        if points and p[0] == points[-1][0]:
+            points[-1] = p
+        elif not points or p[1:] != points[-1][1:]:
+            points.append(p)
+    if points and points[-1][0] < end.timestamp()*1000:
+        points.append([end.timestamp()*1000, *points[-1][1:]])
+    sampled = len(points) > 1600
+    if sampled:
+        # Keep target changes and availability transitions before sampling room readings.
+        essential = {0, len(points)-1}
+        for i in range(1, len(points)):
+            if points[i][2] != points[i-1][2] or (points[i][1] is None) != (points[i-1][1] is None):
+                essential.update((i-1, i))
+        if len(essential) < 1600:
+            remaining = 1600 - len(essential)
+            candidates = [i for i in range(len(points)) if i not in essential]
+            essential.update(candidates[int(j*len(candidates)/remaining)] for j in range(remaining))
+            points = [points[i] for i in sorted(essential)]
+        else:
+            points = [points[round(i*(len(points)-1)/1599)] for i in range(1600)]
+    return {"start": start.timestamp()*1000, "end": end.timestamp()*1000, "points": points, "sampled": sampled}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # Never log ingress path or request data.
@@ -295,6 +348,8 @@ class Handler(BaseHTTPRequestHandler):
         url=urllib.parse.urlsplit(self.path); path=url.path.lstrip("/"); q=urllib.parse.parse_qs(url.query)
         try:
             if path=="api/states": return self.send(200,states())
+            if path=="api/thermostat/history":
+                return self.send(200,thermostat_history(q.get("entity",[""])[0],int(q.get("hours",["24"])[0])))
             if path=="api/history":
                 return self.send(200,history(q.get("entity",[""])[0],int(q.get("hours",["24"])[0])))
             if path=="api/spotify/account": return self.send(200,SPOTIFY_ACCOUNT.status())
@@ -338,5 +393,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.7 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.0.8 - Ingress op 8099")
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()
