@@ -17,7 +17,9 @@ from spotify_account import SpotifyAccount, SpotifyError
 WEB = pathlib.Path(__file__).parent / "web"
 TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 BASE = "http://supervisor/core/api"
-IDS = set(json.loads((WEB / "entities.json").read_text()))
+IDS = set(json.loads((WEB / "entities.json").read_text(encoding="utf-8")))
+# Stable drawing identifiers; the options file maps them to real HA IDs.
+CONFIG_IDS = {i for i in IDS if not i.endswith("_") and i not in ("media_player.play_media", "sun.sun")}
 PREFIXES = ("sensor.warmtepomp_regeling_", "sensor.daikin_altherma_4_", "climate.", "weather.", "sensor.route_sitske_")
 PLAYER = "media_player.unnamed_room_unnamed_room"
 SPOTIFY = "media_player.spotify_mspanjersberg"
@@ -34,8 +36,66 @@ SPOTIFY_ACCOUNT = SpotifyAccount(os.environ.get("WP_SPOTIFY_ACCOUNT", "/data/spo
 STATIC = {"index.html", "app.js", "patch.js", "drawing.js", "style.css", "popups.json"}
 ENTITY_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_]+$")
 
+def entity_group(entity):
+    if "daikin_altherma_4_" in entity:
+        return "daikin"
+    if "warmtepomp_regeling_" in entity or "buffer_actueel_" in entity:
+        return "regeling"
+    if entity.startswith(("climate.", "switch.arduino_ethernet_")) or "xiaomi_klimaat" in entity:
+        return "ruimtes"
+    if entity.startswith("sensor.wp_") or (entity.startswith("sensor.warmtepomp_") and not entity.startswith("sensor.warmtepomp_regeling_")):
+        return "statistieken"
+    return "overig"
+
+def load_entity_map(path=None):
+    path = pathlib.Path(path or os.environ.get("WP_OPTIONS_PATH", "/data/options.json"))
+    options = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if not isinstance(options, dict):
+        raise ValueError("Ongeldige add-onconfiguratie")
+    result = {}
+    for canonical in sorted(CONFIG_IDS):
+        group = entity_group(canonical)
+        values = options.get(group, {})
+        if not isinstance(values, dict):
+            raise ValueError("Ongeldige configuratiegroep: " + group)
+        key = canonical.replace(".", "__", 1)
+        actual = values.get(key, canonical)
+        if actual is None or actual in ("", "uit"):
+            result[canonical] = None
+        elif (isinstance(actual, str) and ENTITY_RE.fullmatch(actual)
+              and actual.split(".", 1)[0] == canonical.split(".", 1)[0]):
+            result[canonical] = actual
+        else:
+            raise ValueError("Ongeldige entiteit of domein in " + group + "." + key)
+    return result
+
+ENTITY_MAP = load_entity_map()
+CONFIGURED_TARGETS = {v for v in ENTITY_MAP.values() if v}
+
 def allowed_entity(entity):
-    return isinstance(entity, str) and bool(ENTITY_RE.fullmatch(entity)) and (entity in IDS or entity.startswith(PREFIXES))
+    if not isinstance(entity, str) or not ENTITY_RE.fullmatch(entity):
+        return False
+    if entity in ENTITY_MAP:
+        return ENTITY_MAP[entity] is not None
+    # Retain read-only discovery for existing fallback sensors and weather.
+    return entity in IDS or entity.startswith(PREFIXES)
+
+def actual_entity(entity):
+    if not allowed_entity(entity):
+        raise ValueError("Entiteit niet gekoppeld")
+    return ENTITY_MAP.get(entity, entity)
+
+def mapped_states(records):
+    actual = {s["entity_id"]: s for s in records if isinstance(s, dict) and isinstance(s.get("entity_id"), str)}
+    result = {}
+    # Do not let an old, replaced ID override its configured alias.
+    for canonical, target in ENTITY_MAP.items():
+        if target and target in actual:
+            result[canonical] = dict(actual[target], entity_id=canonical)
+    for entity, state in actual.items():
+        if (entity not in ENTITY_MAP and entity not in CONFIGURED_TARGETS and allowed_entity(entity)):
+            result[entity] = state
+    return result
 
 def ha(path, data=None, timeout=8):
     if not TOKEN:
@@ -52,12 +112,12 @@ def states():
             CACHE["last_attempt"] = now
             try:
                 result = ha("/states")
-                CACHE["states"] = {s["entity_id"]: s for s in result if allowed_entity(s.get("entity_id"))}
+                CACHE["states"] = mapped_states(result)
                 CACHE["updated"] = time.time()
                 CACHE["online"] = True
             except Exception:
                 CACHE["online"] = False
-        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"]}
+        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": ENTITY_MAP}
 
 def forecast(entity, kind):
     if not allowed_entity(entity) or not entity.startswith("weather.") or kind not in ("daily", "hourly"):
@@ -67,8 +127,10 @@ def forecast(entity, kind):
         item = FORECAST.get(key)
         if item and time.time() - item[0] < 1800:
             return item[1]
-    result = ha("/services/weather/get_forecasts?return_response", {"entity_id":entity,"type":kind})
+    target = actual_entity(entity)
+    result = ha("/services/weather/get_forecasts?return_response", {"entity_id":target,"type":kind})
     response = result.get("service_response", result) if isinstance(result,dict) else {}
+    response = {entity: response[target]} if isinstance(response, dict) and target in response else {}
     with LOCK:
         FORECAST[key] = (time.time(), response)
     return response
@@ -87,7 +149,7 @@ def spotify_browse(provider, content_id="", content_type=""):
         raise ValueError("Ongeldige media-aanvraag")
     if bool(content_id)!=bool(content_type):
         raise ValueError("Onvolledige media-aanvraag")
-    entity = SPOTIFY if provider=="spotify" else PLAYER
+    entity = actual_entity(SPOTIFY if provider=="spotify" else PLAYER)
     data = {"entity_id":entity}
     if content_id:
         data.update(media_content_id=content_id,media_content_type=content_type)
@@ -102,7 +164,8 @@ def service(domain, action, entity, params):
     # The standalone fallback controls only those entities and actions in the existing dashboard.
     if not isinstance(params,dict):
         raise ValueError("Ongeldige parameters")
-    data = {"entity_id":entity}
+    target = actual_entity(entity)
+    data = {"entity_id":target}
     if domain == "light" and entity == LIGHT:
         if action in ("toggle","turn_off") and not params:
             pass
@@ -122,7 +185,7 @@ def service(domain, action, entity, params):
         elif action == "volume_mute" and set(params) == {"is_volume_muted"} and type(params["is_volume_muted"]) is bool:
             data.update(params)
         elif action == "select_source" and set(params) == {"source"} and isinstance(params["source"],str):
-            live = ha("/states/" + entity)
+            live = ha("/states/" + target)
             if params["source"] not in (live.get("attributes",{}).get("source_list") or []):
                 raise ValueError("Onbekende Sonos-bron")
             data.update(params)
@@ -138,11 +201,11 @@ def service(domain, action, entity, params):
             raise ValueError("Deze muziekactie is niet toegestaan")
     elif domain in ("climate","number","switch") and allowed_entity(entity) and entity.startswith(domain+"."):
         # Match only original room controls and the existing explicit number/switch entities.
-        if domain == "climate" and not entity.startswith("climate.arduino_ethernet_"):
+        if domain == "climate" and (entity not in CONFIG_IDS or not entity.startswith("climate.arduino_ethernet_")):
             raise ValueError("Niet gekoppelde thermostaat")
         if domain != "climate" and entity not in IDS:
             raise ValueError("Niet gekoppelde bediening")
-        live=ha("/states/"+entity)
+        live=ha("/states/"+target)
         attr=live.get("attributes",{})
         if live.get("state") in ("unknown","unavailable"):
             raise ValueError("Entiteit niet beschikbaar")
@@ -169,6 +232,7 @@ def service(domain, action, entity, params):
 def history(entity,hours):
     if not allowed_entity(entity) or hours not in (6,24,72,168):
         raise ValueError("Ongeldige historieaanvraag")
+    entity=actual_entity(entity)
     end=dt.datetime.now(dt.timezone.utc)
     start=end-dt.timedelta(hours=hours)
     path="/history/period/"+urllib.parse.quote(start.isoformat(),safe="") + "?" + urllib.parse.urlencode({"filter_entity_id":entity,"end_time":end.isoformat(),"minimal_response":"", "no_attributes":""})
@@ -245,5 +309,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.4.1 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.0.5 - Ingress op 8099")
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()

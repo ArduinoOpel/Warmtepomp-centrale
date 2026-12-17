@@ -1,10 +1,35 @@
-WARMTEPOMPCENTRALE 1.0.4.1 — Home Assistant-app (Intel NUC / amd64)
+WARMTEPOMPCENTRALE 1.0.5 — Home Assistant-app (Intel NUC / amd64)
 Gebaseerd op het werkende dashboard 3.0.78.
 
-UPDATE VAN 1.0.4
+UPDATE VAN 1.0.4.1
 Stop de app, vervang de volledige map warmtepompcentrale in /addons,
 herlaad de app-winkel, kies Update en start de app opnieuw.
 Ververs daarna de webinterface volledig. Instellingen blijven behouden.
+
+WIJZIGINGEN 1.0.5 — WOONKAMERSCHERM
+- Meetwaarden worden per 3 seconden opgehaald; volledige SVG-verwerking
+  normaal per 5 seconden, op touchscreens per 10 seconden, op trage
+  apparaten adaptief tot 20 seconden.
+- De secondenklok wijzigt uitsluitend zijn tekst; geen hertekening.
+- Zware SVG-updates en animaties pauzeren tijdens aanraking en eigen pop-ups.
+- Bewegende pijlen houden hun animatie; op touchscreens vervalt de dure blur.
+- Dubbele CSS-rotaties van ventilator en pompen uitgeschakeld; SVG-animatie blijft behouden.
+- Automatische dimregeling verwijderd: dashboardhelderheid altijd 100%.
+- Navigatieknoppen naar de onderkant verplaatst.
+- Geen wijziging aan installatieregeling of HA-entiteiten.
+- Beheer van Spotify en alle bestaande bedieningsfuncties blijft behouden.
+
+ENTITEITEN CONFIGUREREN
+Open Instellingen > Apps > Warmtepompcentrale > Configuratie.
+De groepen Daikin, Regeling, Ruimtes, Statistieken en Overig zijn vooraf
+ingevuld met de bestaande entiteits-ID's. Wijzig per veld de werkelijke
+Home Assistant-entiteit (zelfde domein). Vul 'uit' in om een koppeling uit te schakelen.
+Sla op en herstart de app. Met de oorspronkelijke waarden hoeft niets te
+worden gewijzigd. De bestaande automatische zoekfuncties voor aanvullende
+sensoren en weersentiteiten blijven beschikbaar. Niet aanwezige optionele
+historische alternatieven betekenen niet dat de koppeling fout is.
+De configuratie is lokaal opgeslagen in /data/options.json; historie,
+bediening, weer en Spotify gebruiken dezelfde mapping.
 
 WIJZIGINGEN 1.0.4.1 — PRESTATIES
 - De onveranderde HTML/SVG-onderdelen blijven staan.

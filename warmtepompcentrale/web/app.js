@@ -1,11 +1,25 @@
-import {patchMarkup,suspendAnimations} from './patch.js';
-import * as draw from './drawing.js';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.5';
+import * as draw from './drawing.js?v=1.0.5';
 const $=id=>document.getElementById(id);
 const PLAYER='media_player.unnamed_room_unnamed_room', LIGHT='light.woonkamer_woonkamer', TRAFFIC='sensor.route_sitske_verkeersvertraging';
 const states={};
+let entityMap={};
+const actualEntity=id=>Object.prototype.hasOwnProperty.call(entityMap,id)?entityMap[id]:id;
+function mappedConfig(value){
+  if(Array.isArray(value))return value.map(mappedConfig);
+  if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,mappedConfig(v)]));
+  return typeof value==="string"&&Object.prototype.hasOwnProperty.call(entityMap,value)?entityMap[value]:value;
+}
 const trafficPopup={title:'Verkeer Dinteloord - Moerdijk',size:'wide',content:{type:'custom:tomtom-card',layout:'portrait',title:'Dinteloord - Moerdijk',show_area_picker:false,show_map:true,show_list:true,map_traffic:true,map_always:true,map_aspect_ratio:'16:9'}};
 let current='installation', connected=false, loaded=false, polling=false, popupConfig={}, modalGeneration=0, toastTimer, activePointers=new Set(), resumeAt=0, parentOverlay=null, modalRefresh=null;
 const card={installation:$('installation-drawing'),details:$('details-drawing')};
+// Separate network, clock and expensive SVG work. Touch displays get a longer
+// graphics interval, with automatic backoff on slower browsers.
+const touchDisplay=(navigator.maxTouchPoints||0)>0||window.matchMedia('(any-pointer: coarse)').matches;
+const POLL_MS=3000, BASE_RENDER_MS=touchDisplay?10000:5000;
+let renderInterval=BASE_RENDER_MS,lastRendered=0,renderTimer=0,idleRender=null,resumeTimer=0;
+const clockFormat=new Intl.DateTimeFormat('nl-NL',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+document.documentElement.classList.toggle('low-power-display',touchDisplay);
 const fmt=v=>v==null?'—':String(v);
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,options={}){
@@ -34,7 +48,7 @@ async function service(domain,action,entity,data={}){
 }
 function switchPage(page){
   current=page;
-  for(const [key,root] of Object.entries(card))suspendAnimations(root,key!==page);
+  cancelRender();syncAnimationState();
   $('installation-page').hidden=page!=='installation';
   $('details-page').hidden=page!=='details';
   for(const [id,p] of [['nav-install','installation'],['nav-details','details']]){
@@ -67,34 +81,89 @@ function refreshQuick(){
     }
   }
 }
-const mainPage=$('installation-page');
-mainPage.addEventListener('pointerdown',()=>{card.installation.__wpAwakeUntil341=Date.now()+60000;mainPage.style.setProperty('--wp-dashboard-brightness','1')},{passive:true,capture:true});
+// No automatic dimming: the dashboard always uses its full original colours.
 for(const surface of [card.installation,card.details]){
   surface.requestUpdate=()=>render(true);
   surface.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
 }
+function interactionBusy(){
+  return activePointers.size>0||Date.now()<resumeAt||$('modal').open||!!parentOverlay;
+}
+function syncAnimationState(){
+  for(const [key,root] of Object.entries(card)){
+    const paused=document.hidden||key!==current||interactionBusy();
+    if(root.classList.contains('animations-suspended')!==paused)suspendAnimations(root,paused);
+  }
+}
+function cancelRender(){
+  clearTimeout(renderTimer);renderTimer=0;
+  if(idleRender!==null){
+    if(window.cancelIdleCallback)window.cancelIdleCallback(idleRender);
+    else clearTimeout(idleRender);
+    idleRender=null;
+  }
+}
+function scheduleRender(){
+  if(!loaded||document.hidden||interactionBusy()||renderTimer||idleRender!==null)return;
+  const wait=Math.max(0,lastRendered+renderInterval-Date.now());
+  renderTimer=setTimeout(()=>{
+    renderTimer=0;
+    if(document.hidden||interactionBusy())return;
+    const run=()=>{idleRender=null;render()};
+    idleRender=window.requestIdleCallback?window.requestIdleCallback(run,{timeout:1000}):setTimeout(run,0);
+  },wait);
+}
+function resumeDrawing(){
+  clearTimeout(resumeTimer);
+  resumeTimer=setTimeout(()=>{syncAnimationState();if(!document.hidden&&!interactionBusy()&&loaded)refreshQuick();scheduleRender()},Math.max(0,resumeAt-Date.now())+20);
+}
 document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.scroll'))activePointers.add(e.pointerId);
+  activePointers.add(e.pointerId);
+  cancelRender();syncAnimationState();
 },{capture:true,passive:true});
 for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{
-  if(activePointers.delete(e.pointerId))resumeAt=Date.now()+250;
+  if(activePointers.delete(e.pointerId)){
+    resumeAt=Date.now()+750;resumeDrawing();
+  }
 },{capture:true,passive:true});
-window.addEventListener('blur',()=>activePointers.clear());
+window.addEventListener('blur',()=>{activePointers.clear();resumeAt=Date.now()+750;resumeDrawing()});
+window.addEventListener('focus',()=>{activePointers.clear();resumeAt=Date.now()+750;resumeDrawing()});
+function updateClock(){
+  if(document.hidden||interactionBusy())return;
+  const time=clockFormat.format(new Date());
+  for(const node of card[current].querySelectorAll('[data-wp-clock],text[x="1537"][y="64"],text[x="1675"][y="140"]')){
+    if(node.textContent.trim()!==time)node.textContent=time;
+  }
+}
 function render(force=false){
-  if(document.hidden||!loaded||(!force&&(activePointers.size||Date.now()<resumeAt)))return;
+  if(document.hidden||!loaded)return;
+  // A page switch or zoom may explicitly need a drawing; regular polling
+  // never touches the heavy SVG during a gesture or while a popup is open.
+  if(!force&&interactionBusy())return;
+  cancelRender();
   const page=card[current], scroll=$(current+'-scroll'), x=scroll.scrollLeft;
+  const started=performance.now();
   try{
     const html=draw[current].call(page,states,hass);
-    // Keep scroll container and quickbar alive across the one-second data redraw.
     patchMarkup(page,html);
     if(current==='details'){
       const svg=page.querySelector('svg');
       if(svg){const r=svg.getBoundingClientRect();$('details-quickbar').style.width=r.width+'px';$('details-quickbar').style.height=r.height+'px';}
     }
     if(Math.abs(scroll.scrollLeft-x)>1)scroll.scrollLeft=x;
-    mainPage.style.setProperty('--wp-dashboard-brightness',draw.brightness.call(card.installation,states));
-    refreshQuick();
+    // Newly inserted SVGs must also respect the paused state.
+    if(document.hidden||interactionBusy())suspendAnimations(page,true);
+    if(!interactionBusy())refreshQuick();
+    updateClock();
   }catch(e){console.error('Tekening',e);$('connection').textContent='Fout in tekening';$('connection').classList.add('off')}
+  finally{
+    lastRendered=Date.now();
+    const cost=performance.now()-started;
+    if(cost>100){
+      renderInterval=Math.min(20000,Math.max(renderInterval,Math.ceil(cost*80/1000)*1000,10000));
+      document.documentElement.classList.add('low-power-display');
+    }
+  }
 }
 async function poll(){
   if(polling)return;polling=true;
@@ -102,18 +171,33 @@ async function poll(){
     const data=await api('states');
     for(const id of Object.keys(states))if(!(id in data.states))delete states[id];
     Object.assign(states,data.states);
-    loaded=true;connected=data.online;
-    $('connection').textContent=connected?'● Live':'● HA niet bereikbaar';
+    entityMap=data.entity_map||{};
+    const first=!loaded;loaded=true;connected=data.online;
+    const status=connected?'● Live':'● HA niet bereikbaar';
+    if($('connection').textContent!==status)$('connection').textContent=status;
     $('connection').classList.toggle('off',!connected);
-    render();
-    if(modalRefresh&&$('modal').open)modalRefresh();
-  }catch(e){connected=false;if(modalRefresh&&$('modal').open)modalRefresh();$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off')}
+    if(!document.hidden){
+      if(first&&!interactionBusy())render(true);else scheduleRender();
+      if(!interactionBusy())refreshQuick();
+      if(modalRefresh&&$('modal').open&&!activePointers.size&&Date.now()>=resumeAt)modalRefresh();
+    }
+  }catch(e){connected=false;if(modalRefresh&&$('modal').open&&!activePointers.size)modalRefresh();$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off')}
   finally{polling=false}
 }
 fetch('./popups.json').then(r=>r.json()).then(data=>popupConfig=data).catch(()=>{});
-poll();setInterval(()=>{if(!document.hidden)poll()},1000);
-document.addEventListener('visibilitychange',()=>{for(const [key,root] of Object.entries(card))suspendAnimations(root,document.hidden||key!==current);if(!document.hidden)poll()});
-let resizeFrame=0;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>render(true))});
+poll();setInterval(()=>{if(!document.hidden)poll()},POLL_MS);
+setInterval(updateClock,1000);
+document.addEventListener('visibilitychange',()=>{
+  cancelRender();
+  if(document.hidden)activePointers.clear();
+  syncAnimationState();
+  if(!document.hidden){updateClock();poll();scheduleRender()}
+});
+let resizeTimer=0;window.addEventListener('resize',()=>{
+  clearTimeout(resizeTimer);
+  // Resize of an on-screen keyboard or a popup must not redraw the SVG.
+  resizeTimer=setTimeout(()=>{if(!interactionBusy())render(true)},350);
+});
 function homeAssistant(){
   try{
     if(parent===window)return null;
@@ -122,15 +206,17 @@ function homeAssistant(){
   }catch{return null}
 }
 function nativeMoreInfo(id){
+  id=actualEntity(id);if(!id)return false;
   const ha=homeAssistant();
   if(!ha||!ha.hass.states?.[id])return false;
   try{ha.root.dispatchEvent(new ha.win.CustomEvent('hass-more-info',{detail:{entityId:id},bubbles:true,composed:true}));return true}catch{return false}
 }
 function closeParent(){
-  if(parentOverlay){parentOverlay.remove();parentOverlay=null}
+  if(parentOverlay){parentOverlay.remove();parentOverlay=null;resumeDrawing()}
 }
 window.addEventListener('pagehide',closeParent);
 async function nativeCardPopup(config){
+  config=mappedConfig(config);
   const ha=homeAssistant();if(!ha||!config?.content)return false;
   try{
     // Use HA's own card renderer to preserve custom TomTom / Sonos / light cards exactly.
@@ -168,19 +254,19 @@ async function nativeCardPopup(config){
     const title=ha.doc.createElement('span');title.textContent=config.title;
     const close=ha.doc.createElement('button');close.textContent='×';close.setAttribute('aria-label','Sluiten');close.style.cssText='font-size:26px;background:none;border:0;color:inherit;cursor:pointer';close.onclick=closeParent;
     heading.append(title,close);panel.append(heading,el);backdrop.append(panel);backdrop.onclick=e=>{if(e.target===backdrop)closeParent()};
-    ha.doc.body.append(backdrop);parentOverlay=backdrop;
+    ha.doc.body.append(backdrop);parentOverlay=backdrop;cancelRender();syncAnimationState();
     for(const delay of [100,500,1200])setTimeout(()=>{if(backdrop.isConnected){el.requestUpdate?.();ha.win.dispatchEvent(new ha.win.Event('resize'))}},delay);
-    const tid=setInterval(()=>{if(!backdrop.isConnected){clearInterval(tid);return}el.hass=ha.root.hass},1000);
+    const tid=setInterval(()=>{if(!backdrop.isConnected){clearInterval(tid);return}el.hass=ha.root.hass},POLL_MS);
     return true;
   }catch(e){console.warn('Native HA kaart niet beschikbaar',e);return false}
 }
 function showModal(title){
   modalRefresh=null;const modal=$('modal');$('modal-feedback').hidden=true;$('modal-title').textContent=title;$('modal-content').replaceChildren();modalGeneration++;
-  if(!modal.open)modal.showModal();return $('modal-content');
+  if(!modal.open)modal.showModal();cancelRender();syncAnimationState();return $('modal-content');
 }
 $('close').onclick=()=>$('modal').close();
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').close()});
-$('modal').addEventListener('close',()=>{modalGeneration++;modalRefresh=null});
+$('modal').addEventListener('close',()=>{modalGeneration++;modalRefresh=null;resumeDrawing()});
 function button(text,handler,active=false){
   const b=document.createElement('button');b.className='control'+(active?' active':'');b.textContent=text;b.onclick=handler;return b
 }
@@ -208,12 +294,13 @@ function browserModPopup(config){
   try{
     if(!config?.content||typeof ha?.win.browser_mod?.service!=='function')return false;
     // Run in the browser that opened the add-on; no broadcast server service.
-    const data=ha.win.JSON.parse(JSON.stringify(config));
+    const data=ha.win.JSON.parse(JSON.stringify(mappedConfig(config)));
     ha.win.browser_mod.service('browser_mod.popup',data);
     return true;
   }catch(e){console.warn('Browser Mod popup niet beschikbaar',e);return false}
 }
 function browserModMoreInfo(entity){
+  entity=actualEntity(entity);if(!entity)return false;
   const ha=homeAssistant();
   try{
     if(typeof ha?.win.browser_mod?.service!=='function')return false;
@@ -545,7 +632,7 @@ function localTime(v){const x=new Date(v);return Number.isNaN(+x)?'—':x.toLoca
 async function openEntity(id,local=false){
   if(!local&&nativeMoreInfo(id))return;
   const e=states[id],p=showModal(e?.attributes?.friendly_name||id),gen=modalGeneration;
-  line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,id);
+  line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,actualEntity(id)||'Niet gekoppeld');
   const a=e?.attributes||{},domain=id.split('.')[0];
   if(domain==='climate'&&id.startsWith('climate.arduino_ethernet_')){
     if(Number.isFinite(a.min_temp)&&Number.isFinite(a.max_temp)){

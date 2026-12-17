@@ -1,11 +1,11 @@
 :root{color-scheme:dark;font-family:Arial,sans-serif;background:#06131d;color:#eaf3ff}
 *{box-sizing:border-box}body{margin:0;min-width:0}button,input,select{font:inherit}button{cursor:pointer;color:inherit}button:disabled{opacity:.5;cursor:default}
-.nav{display:flex;align-items:center;gap:6px;padding:5px 10px;background:#0b1c28;border-bottom:1px solid #315268;flex-wrap:wrap}
-.nav button{border:1px solid transparent;background:transparent;padding:8px 13px;border-radius:6px;color:#b9d1e1;font-weight:600}.nav button[aria-current]{background:#12384b;border-color:#427489;color:#effaff}.nav #connection{margin-left:auto;font-size:12px;color:#80dfa6}.nav #connection.off{color:#ffb071}
-.page{border-radius:14px;padding:8px;min-width:0;overflow:hidden}.installation{background:color-mix(in srgb,#0a1623 calc(var(--wp-dashboard-brightness,1)*100%),black)}.details{background:#101827;padding:12px 12px 2px}
+.nav{display:flex;justify-content:center;align-items:center;gap:6px;padding:5px 10px;background:#0b1c28;border-top:1px solid #315268;flex-wrap:wrap}
+.nav button{border:1px solid transparent;background:transparent;padding:8px 13px;border-radius:6px;color:#b9d1e1;font-weight:600}.nav button[aria-current]{background:#12384b;border-color:#427489;color:#effaff}.nav #connection{margin-left:8px;font-size:12px;color:#80dfa6}.nav #connection.off{color:#ffb071}
+.page{border-radius:14px;padding:8px;min-width:0;overflow:hidden}.installation{background:#0a1623}.details{background:#101827;padding:12px 12px 2px}
 .scroll{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overflow-anchor:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}
 #installation-drawing,#details-drawing{width:100%;min-width:0;overflow:visible}
-.quickbar{width:96.65%;margin:5px auto 0;border:1px solid #52758b;border-radius:15px;padding:6px clamp(5px,6vw,105px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,2.4vw,36px);background:radial-gradient(ellipse at 50% 100%,rgba(24,118,184,.22),transparent 72%),linear-gradient(180deg,#133044,#091c29 48%,#0a1e2d);box-shadow:inset 0 1px 1px rgba(170,225,255,.16),inset 0 -2px 6px rgba(18,122,202,.13);filter:brightness(var(--wp-dashboard-brightness,1));transition:filter .45s ease}
+.quickbar{width:96.65%;margin:5px auto 0;border:1px solid #52758b;border-radius:15px;padding:6px clamp(5px,6vw,105px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,2.4vw,36px);background:radial-gradient(ellipse at 50% 100%,rgba(24,118,184,.22),transparent 72%),linear-gradient(180deg,#133044,#091c29 48%,#0a1e2d);box-shadow:inset 0 1px 1px rgba(170,225,255,.16),inset 0 -2px 6px rgba(18,122,202,.13)}
 .quick-btn{min-width:0;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;text-align:center;border-radius:12px;box-shadow:inset 0 1px 1px rgba(147,221,255,.3),inset 0 -3px 8px rgba(27,156,246,.36),0 0 8px rgba(19,113,190,.18);padding:3px 8px;height:47px;background:radial-gradient(ellipse at 50% 105%,rgba(25,150,238,.32),transparent 75%),linear-gradient(180deg,#123b57,#0a1d2b 48%,#0c2940 85%,#154668);border:1px solid #397492}
 .quick-btn .icon{width:34px;height:34px;display:grid;place-items:center;overflow:hidden}.quick-btn .icon svg{width:26px;height:26px;fill:currentColor;filter:drop-shadow(0 0 5px currentColor)}.quick-btn .icon img{max-width:100%;max-height:34px;object-fit:contain}.quick-btn .name{display:block;color:#dceafa;font-size:clamp(10px,1.3vw,16px)}.quick-btn .label{display:block;color:#a1d7ff;font-size:11px;font-weight:bold}.quick-btn.music .label{font-size:clamp(11px,1.3vw,16px);font-weight:500}
 .details-canvas{position:relative;min-width:1100px;width:100%;container-type:inline-size}.detail-quickbar{position:absolute;inset:0;pointer-events:none}.detail-quickbar button{pointer-events:auto;position:absolute;top:88.2%;height:clamp(58px,5.128cqw,100px);z-index:5;width:9%;min-width:105px}.detail-quickbar #detail-verkeer{left:6.7%;width:10%;min-width:108px}.detail-quickbar #detail-muziek{left:17.315%}.detail-quickbar #detail-woonkamerlicht{left:26.93%}
@@ -52,3 +52,10 @@ dialog{max-width:min(760px,95vw);max-height:90vh;width:100%;border:1px solid #50
 .spotify-external[hidden]{display:none!important}
 
 .animations-suspended,.animations-suspended *{animation-play-state:paused!important}
+
+/* Keep moving chevrons sharp, but avoid costly moving blur on touch/slow displays. */
+.low-power-display .wp-flow-halo,.low-power-display path[filter$='ArrowGlow)']{filter:none;opacity:.20}
+
+/* Old drawing uses both CSS and SVG SMIL rotors; avoid duplicate animation. */
+#installation-drawing g[style*='animation:wpRotor304'],#installation-drawing g[style*='animation:wpPumpRotor307']{animation:none!important}
+#installation-page{--wp-dashboard-brightness:1!important}

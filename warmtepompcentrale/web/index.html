@@ -4,11 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
 <title>Warmtepompcentrale</title>
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="./style.css?v=1.0.5">
+<script type="module" src="./app.js?v=1.0.5"></script>
 </head>
 <body>
-<nav class="nav" aria-label="Pagina"><button id="nav-install" aria-current="page">Installatie</button><button id="nav-details">Technische details</button><span id="connection" role="status">Verbinden…</span></nav>
 <main id="dashboard">
 <section id="installation-page" class="page installation">
 <div id="installation-scroll" class="scroll"><div id="installation-drawing"></div></div>
@@ -18,6 +17,7 @@
 <div id="details-scroll" class="scroll"><div id="details-canvas" class="details-canvas"><div id="details-drawing"></div><div id="details-quickbar" class="detail-quickbar"></div></div></div>
 </section>
 </main>
+<nav class="nav" aria-label="Pagina"><button id="nav-install" aria-current="page">Installatie</button><button id="nav-details">Technische details</button><span id="connection" role="status">Verbinden…</span></nav>
 <dialog id="modal"><header><h2 id="modal-title"></h2><button id="close" aria-label="Sluiten">×</button></header><div id="modal-feedback" role="status" hidden></div><div id="modal-content"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </body>
