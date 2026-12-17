@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from spotify_account import SpotifyAccount, SpotifyError
+from wp_statistics import Statistics, ROLES as STATISTIC_ROLES
 
 WEB = pathlib.Path(__file__).parent / "web"
 TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
@@ -145,6 +146,8 @@ def ha(path, data=None, timeout=8):
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.load(response)
 
+STATISTICS = Statistics(ha, ENTITY_MAP, read_options().get("dagstatistieken", {}))
+
 def states():
     # One shared full refresh for all open browsers; no background player polling.
     with LOCK:
@@ -158,7 +161,14 @@ def states():
                 CACHE["online"] = True
             except Exception:
                 CACHE["online"] = False
-        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": {**LIVE_ENTITY_MAP, **DISCOVERED_MAP}, "display_mode": DISPLAY_MODE}
+        result = dict(CACHE["states"])
+        entity_map = {**LIVE_ENTITY_MAP, **DISCOVERED_MAP}
+        if STATISTICS.enabled:
+            for role in STATISTIC_ROLES:
+                result.pop(role, None)
+                entity_map[role] = None
+            result.update(STATISTICS.snapshot())
+        return {"states": result, "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": entity_map, "display_mode": DISPLAY_MODE}
 
 def forecast(entity, kind):
     if not allowed_entity(entity) or not entity.startswith("weather.") or kind not in ("daily", "hourly"):
@@ -271,6 +281,8 @@ def service(domain, action, entity, params):
     return result
 
 def history(entity,hours):
+    if STATISTICS.enabled and entity in STATISTIC_ROLES:
+        return STATISTICS.history(entity, hours)
     if not allowed_entity(entity) or hours not in (6,24,72,168):
         raise ValueError("Ongeldige historieaanvraag")
     entity=actual_entity(entity)
@@ -404,5 +416,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.9 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.1.0 - Ingress op 8099")
+    STATISTICS.start()
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()

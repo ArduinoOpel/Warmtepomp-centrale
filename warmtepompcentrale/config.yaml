@@ -1,5 +1,5 @@
 name: Warmtepompcentrale
-version: "1.0.9"
+version: "1.1.0"
 slug: warmtepompcentrale
 description: Complete 3D-warmtepompcentrale met live installatie en bediening.
 arch:
@@ -16,6 +16,12 @@ homeassistant_api: true
 
 options:
   weergave: auto
+  dagstatistieken:
+    modus: intern
+    interval_seconden: 60
+    tijdzone: Europe/Amsterdam
+    ontdooi_tussenruimte_minuten: 20
+    ontdooi_historie_dagen: 7
   daikin:
     binary_sensor__daikin_altherma_4_circulatiepomp: "binary_sensor.daikin_altherma_4_circulatiepomp"
     binary_sensor__daikin_altherma_4_compressor: "binary_sensor.daikin_altherma_4_compressor"
@@ -114,6 +120,12 @@ options:
     weather__thuis: "weather.thuis"
 schema:
   weergave: 'list(auto|licht|statisch|volledig)'
+  dagstatistieken:
+    modus: 'list(intern|extern)'
+    interval_seconden: 'int(30,600)'
+    tijdzone: 'str'
+    ontdooi_tussenruimte_minuten: 'int(0,180)'
+    ontdooi_historie_dagen: 'int(1,30)'
   daikin:
     binary_sensor__daikin_altherma_4_circulatiepomp: "str"
     binary_sensor__daikin_altherma_4_compressor: "str"

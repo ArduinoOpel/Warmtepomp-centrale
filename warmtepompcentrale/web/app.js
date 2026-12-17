@@ -1,6 +1,6 @@
-import {buildThermostat,roomTitle} from './thermostat.js?v=1.0.9';
-import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.9';
-import * as draw from './drawing.js?v=1.0.9';
+import {buildThermostat,roomTitle} from './thermostat.js?v=1.1.0';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.1.0';
+import * as draw from './drawing.js?v=1.1.0';
 const $=id=>document.getElementById(id);
 const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
@@ -651,7 +651,7 @@ async function openEntity(id,local=false){
   if(id.startsWith('climate.wp_role_room_'))return openThermostat(id);
   if(!local&&nativeMoreInfo(id))return;
   const e=states[id],p=showModal(e?.attributes?.friendly_name||id),gen=modalGeneration;
-  line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,actualEntity(id)||'Niet gekoppeld');
+  line(p,fmt(e?.state)+' '+(e?.attributes?.unit_of_measurement||''),'big');line(p,e?.attributes?.bron||actualEntity(id)||'Niet gekoppeld');if(e?.attributes?.onvolledig)line(p,'Onvolledige bronhistorie: onbekende intervallen worden niet meegeteld.','state-error');
   const a=e?.attributes||{},domain=id.split('.')[0];
   if(domain==='number'&&Number.isFinite(a.min)&&Number.isFinite(a.max)){
     const row=document.createElement('div');row.className='controls';const input=document.createElement('input');input.type='number';input.min=a.min;input.max=a.max;input.step=a.step||'any';input.value=e.state;
