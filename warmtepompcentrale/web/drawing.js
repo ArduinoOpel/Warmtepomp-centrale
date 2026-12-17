@@ -670,7 +670,7 @@ export function installation(states,hass){
   // Companion-app/WebView betrouwbaar uitgevoerd.
   const historyTargets = [];
   const historyHit = (x,y,w,h,id,label='') => {
-    if (!id || !states[id]) return '';
+    if (!id || (!states[id] && !id.startsWith('climate.wp_role_room_'))) return '';
     historyTargets.push({x,y,w,h,id,label:label || id});
     return '';
   };

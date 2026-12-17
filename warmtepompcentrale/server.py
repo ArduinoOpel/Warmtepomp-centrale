@@ -76,13 +76,15 @@ ENTITY_MAP = load_entity_map()
 DISPLAY_MODE = read_options().get("weergave", "auto")
 if DISPLAY_MODE not in ("auto", "licht", "statisch", "volledig"):
     DISPLAY_MODE = "auto"
-CONFIGURED_TARGETS = {v for v in ENTITY_MAP.values() if v}
+LIVE_ENTITY_MAP = dict(ENTITY_MAP)
+# One-time compatibility mapping for saved legacy defaults. Explicit custom options always win.
+ROOM_MIGRATIONS = json.loads((pathlib.Path(__file__).parent / "room_migrations.json").read_text(encoding="utf-8"))
 DISCOVERED_MAP = {}
 
 def actual_entity(entity):
     if not isinstance(entity, str) or not ENTITY_RE.fullmatch(entity):
         raise ValueError("Entiteit niet gekoppeld")
-    actual = ENTITY_MAP.get(entity) if entity in ENTITY_MAP else DISCOVERED_MAP.get(entity)
+    actual = LIVE_ENTITY_MAP.get(entity) if entity in ENTITY_MAP else DISCOVERED_MAP.get(entity)
     if not actual:
         raise ValueError("Entiteit niet gekoppeld")
     return actual
@@ -95,11 +97,19 @@ def allowed_entity(entity):
         return False
 
 def mapped_states(records):
-    global DISCOVERED_MAP
+    global DISCOVERED_MAP, LIVE_ENTITY_MAP
     actual = {s["entity_id"]: s for s in records if isinstance(s, dict) and isinstance(s.get("entity_id"), str)}
+    effective = dict(ENTITY_MAP)
+    for role, change in ROOM_MIGRATIONS.items():
+        # Only replace an exact old default if the explicitly configured replacement exists.
+        current = effective.get(role)
+        replacement = change["new"]
+        if current == change["old"] and replacement in actual:
+            effective[role] = replacement
+    configured_targets = {v for v in effective.values() if v}
     result = {}
     discovered = {}
-    for role, target in ENTITY_MAP.items():
+    for role, target in effective.items():
         if target and target in actual:
             result[role] = dict(actual[target], entity_id=role)
     # Derive additional sensor prefixes from configured real IDs only.
@@ -112,7 +122,7 @@ def mapped_states(records):
                 if suffix and target.endswith("_" + suffix):
                     prefixes.add((target[:-len(suffix)], prefix))
     for entity, state in actual.items():
-        if entity in CONFIGURED_TARGETS or not ENTITY_RE.fullmatch(entity):
+        if entity in configured_targets or not ENTITY_RE.fullmatch(entity):
             continue
         role = None
         for source, prefix in sorted(prefixes, key=lambda pair: -len(pair[0])):
@@ -124,6 +134,7 @@ def mapped_states(records):
         if role and role not in ENTITY_MAP and role not in discovered:
             discovered[role] = entity
             result[role] = dict(state, entity_id=role)
+    LIVE_ENTITY_MAP = effective
     DISCOVERED_MAP = discovered
     return result
 
@@ -147,7 +158,7 @@ def states():
                 CACHE["online"] = True
             except Exception:
                 CACHE["online"] = False
-        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": {**ENTITY_MAP, **DISCOVERED_MAP}, "display_mode": DISPLAY_MODE}
+        return {"states": CACHE["states"], "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": {**LIVE_ENTITY_MAP, **DISCOVERED_MAP}, "display_mode": DISPLAY_MODE}
 
 def forecast(entity, kind):
     if not allowed_entity(entity) or not entity.startswith("weather.") or kind not in ("daily", "hourly"):
@@ -393,5 +404,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.8 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.0.9 - Ingress op 8099")
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()

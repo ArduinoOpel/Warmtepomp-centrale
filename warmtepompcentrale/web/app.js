@@ -1,6 +1,6 @@
-import {buildThermostat,roomTitle} from './thermostat.js?v=1.0.8';
-import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.8';
-import * as draw from './drawing.js?v=1.0.8';
+import {buildThermostat,roomTitle} from './thermostat.js?v=1.0.9';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.9';
+import * as draw from './drawing.js?v=1.0.9';
 const $=id=>document.getElementById(id);
 const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
@@ -641,7 +641,7 @@ function openThermostat(id){
   $('modal').classList.add('thermostat-dialog');
   const view=buildThermostat(p,{
     getState:()=>states[id],available:()=>entityAvailable(states[id]),
-    linked:()=>Boolean(entityMap[id]),isOpen:()=>modalGeneration===gen&&$('modal').open,
+    linked:()=>Boolean(entityMap[id]),entity:()=>entityMap[id]||null,isOpen:()=>modalGeneration===gen&&$('modal').open,
     send:(action,data)=>service('climate',action,id,data),
     history:hours=>api('thermostat/history?entity='+encodeURIComponent(id)+'&hours='+hours)
   });

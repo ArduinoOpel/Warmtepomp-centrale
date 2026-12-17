@@ -1,0 +1,14 @@
+{
+  "climate.wp_role_room_badkamer": {
+    "old": "climate.arduino_ethernet_badkamer",
+    "new": "climate.warmtepomp_regeling_badkamer"
+  },
+  "climate.wp_role_room_toilet": {
+    "old": "climate.arduino_ethernet_toilet",
+    "new": "climate.warmtepomp_regeling_toilet"
+  },
+  "climate.wp_role_room_zolder": {
+    "old": "climate.arduino_ethernet_zolder",
+    "new": "climate.vloer_zolder_zolder_kamer"
+  }
+}

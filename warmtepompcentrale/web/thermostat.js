@@ -55,6 +55,7 @@ export function buildThermostat(root,ctx){
     const value=pending??commanded??num(a.temperature),live=online?num(a.current_temperature):null;
     set(now,temp(live));set(target,temp(online?value:null));
     set(status,!ctx.linked()?'Niet gekoppeld':!online?'Niet beschikbaar':actions[a.hvac_action]||labels[s?.state]||'Beschikbaar');
+    if(!online){set(feedback,ctx.linked()?'Controleer de koppeling in de add-onconfiguratie: '+ctx.entity():'Koppel deze kamer in de add-onconfiguratie.');}else if(feedback.textContent.startsWith('Controleer de koppeling')||feedback.textContent.startsWith('Koppel deze kamer'))set(feedback,'');
     dial.classList.toggle('heating',online&&a.hvac_action==='heating');
     const editable=online&&value!==null&&num(a.min_temp)!==null&&num(a.max_temp)!==null;
     minus.disabled=!editable||value<=a.min_temp;plus.disabled=!editable||value>=a.max_temp;

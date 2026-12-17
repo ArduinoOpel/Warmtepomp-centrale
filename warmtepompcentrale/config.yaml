@@ -1,5 +1,5 @@
 name: Warmtepompcentrale
-version: "1.0.8"
+version: "1.0.9"
 slug: warmtepompcentrale
 description: Complete 3D-warmtepompcentrale met live installatie en bediening.
 arch:
@@ -74,13 +74,13 @@ options:
     sensor__warmtepomp_regeling_werkelijke_klepaansturing: "sensor.warmtepomp_regeling_werkelijke_klepaansturing"
     sensor__warmtepomp_regeling_woning_thermisch_vermogen_geschat: "sensor.warmtepomp_regeling_woning_thermisch_vermogen_geschat"
   ruimtes:
-    climate__arduino_ethernet_badkamer: "climate.arduino_ethernet_badkamer"
+    climate__arduino_ethernet_badkamer: "climate.warmtepomp_regeling_badkamer"
     climate__arduino_ethernet_slaapkamer_1: "climate.arduino_ethernet_slaapkamer_1"
     climate__arduino_ethernet_slaapkamer_2: "climate.arduino_ethernet_slaapkamer_2"
     climate__arduino_ethernet_slaapkamer_3: "climate.arduino_ethernet_slaapkamer_3"
-    climate__arduino_ethernet_toilet: "climate.arduino_ethernet_toilet"
+    climate__arduino_ethernet_toilet: "climate.warmtepomp_regeling_toilet"
     climate__arduino_ethernet_woonkamer: "climate.arduino_ethernet_woonkamer"
-    climate__arduino_ethernet_zolder: "climate.arduino_ethernet_zolder"
+    climate__arduino_ethernet_zolder: "climate.vloer_zolder_zolder_kamer"
     sensor__xiaomi_klimaat_gateway_temperatuur: "sensor.xiaomi_klimaat_gateway_temperatuur"
     switch__arduino_ethernet_relais_1: "switch.arduino_ethernet_relais_1"
   statistieken:
