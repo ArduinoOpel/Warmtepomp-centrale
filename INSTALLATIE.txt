@@ -1,10 +1,14 @@
-WARMTEPOMPCENTRALE 1.0.5 — Home Assistant-app (Intel NUC / amd64)
+WARMTEPOMPCENTRALE 1.0.6 — Home Assistant-app (Intel NUC / amd64)
 Gebaseerd op het werkende dashboard 3.0.78.
 
-UPDATE VAN 1.0.4.1
+UPDATE VAN 1.0.5
 Stop de app, vervang de volledige map warmtepompcentrale in /addons,
 herlaad de app-winkel, kies Update en start de app opnieuw.
 Ververs daarna de webinterface volledig. Instellingen blijven behouden.
+
+WIJZIGINGEN 1.0.6
+- Oude pagina Technische details en beide tabbladknoppen volledig verwijderd.
+- 3D-installatie, snelle bediening en entiteitsconfiguratie behouden.
 
 WIJZIGINGEN 1.0.5 — WOONKAMERSCHERM
 - Meetwaarden worden per 3 seconden opgehaald; volledige SVG-verwerking

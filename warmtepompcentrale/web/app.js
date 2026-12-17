@@ -1,5 +1,5 @@
-import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.5';
-import * as draw from './drawing.js?v=1.0.5';
+import {patchMarkup,suspendAnimations} from './patch.js?v=1.0.6';
+import * as draw from './drawing.js?v=1.0.6';
 const $=id=>document.getElementById(id);
 const PLAYER='media_player.unnamed_room_unnamed_room', LIGHT='light.woonkamer_woonkamer', TRAFFIC='sensor.route_sitske_verkeersvertraging';
 const states={};
@@ -11,8 +11,8 @@ function mappedConfig(value){
   return typeof value==="string"&&Object.prototype.hasOwnProperty.call(entityMap,value)?entityMap[value]:value;
 }
 const trafficPopup={title:'Verkeer Dinteloord - Moerdijk',size:'wide',content:{type:'custom:tomtom-card',layout:'portrait',title:'Dinteloord - Moerdijk',show_area_picker:false,show_map:true,show_list:true,map_traffic:true,map_always:true,map_aspect_ratio:'16:9'}};
-let current='installation', connected=false, loaded=false, polling=false, popupConfig={}, modalGeneration=0, toastTimer, activePointers=new Set(), resumeAt=0, parentOverlay=null, modalRefresh=null;
-const card={installation:$('installation-drawing'),details:$('details-drawing')};
+let connected=false, loaded=false, polling=false, popupConfig={}, modalGeneration=0, toastTimer, activePointers=new Set(), resumeAt=0, parentOverlay=null, modalRefresh=null;
+const installationDrawing=$('installation-drawing');
 // Separate network, clock and expensive SVG work. Touch displays get a longer
 // graphics interval, with automatic backoff on slower browsers.
 const touchDisplay=(navigator.maxTouchPoints||0)>0||window.matchMedia('(any-pointer: coarse)').matches;
@@ -46,54 +46,34 @@ async function service(domain,action,entity,data={}){
   try{await api('service',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Request':'1'},body:JSON.stringify({domain,service:action,entity,data})});toast('Bediening verstuurd');await poll();return true}
   catch(e){toast(e.message);return false}
 }
-function switchPage(page){
-  current=page;
-  cancelRender();syncAnimationState();
-  $('installation-page').hidden=page!=='installation';
-  $('details-page').hidden=page!=='details';
-  for(const [id,p] of [['nav-install','installation'],['nav-details','details']]){
-    if(page===p)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
-  }
-  render(true);
-}
-$('nav-install').addEventListener('click',()=>switchPage('installation'));
-$('nav-details').addEventListener('click',()=>switchPage('details'));
 const icons={
  verkeer:'<svg viewBox="0 0 24 24"><path d="M7 2h3L8 9h3v3H7L4 22H0L7 2zm7 0h3l7 20h-4l-3-10h-4V9h3l-2-7z"/></svg>',
  muziek:'<svg viewBox="0 0 24 24"><path d="M9 3v13.5A3.5 3.5 0 1 1 7 13.3V5l14-3v12.5a3.5 3.5 0 1 1-2-3.2V4z"/></svg>',
  woonkamerlicht:'<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-5 12c.5.5 1 1.5 1 2.5V18h8v-1.5c0-1 .5-2 1-2.5a7 7 0 0 0-5-12zm0 2a5 5 0 0 1 3.6 8.5c-.9.9-1.6 2.3-1.6 3.5h-4c0-1.2-.7-2.6-1.6-3.5A5 5 0 0 1 12 4zM9 19h6v2H9zm1 3h4v1h-4z"/></svg>'
 };
-for(const [prefix,holder] of [['main',$('quickbar')],['detail',$('details-quickbar')]]){
-  for(const key of ['verkeer','muziek','woonkamerlicht']){
-    const b=document.createElement('button');b.type='button';b.id=prefix+'-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
-    b.onclick=()=>openQuick(key);holder.append(b);
-  }
+for(const key of ['verkeer','muziek','woonkamerlicht']){
+  const b=document.createElement('button');b.type='button';b.id='main-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
+  b.onclick=()=>openQuick(key);$('quickbar').append(b);
 }
 function refreshQuick(){
-  for(const prefix of ['main','detail']){
-    for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER],['woonkamerlicht',prefix==='main'?'Verlichting woonkamer':'Woonkamerlicht',LIGHT]]){
-      const b=$(prefix+'-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
-      const html=(key==='muziek'?'':'<span class="name">'+safe(name)+'</span>')+'<span class="label">'+safe(label)+'</span>';
-      const words=b.querySelector('.words');if(words.innerHTML!==html)words.innerHTML=html;
-      const ic=b.querySelector('.icon');
-      if(key==='muziek'){const art=draw.musicLogo(states,ent);if(ic.dataset.art!==art){ic.innerHTML=art;ic.dataset.art=art}}
-      else ic.style.color=key==='verkeer'?draw.trafficColor(states,ent):'#ffcf76';
-    }
+  for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER],['woonkamerlicht','Verlichting woonkamer',LIGHT]]){
+    const b=$('main-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
+    const html=(key==='muziek'?'':'<span class="name">'+safe(name)+'</span>')+'<span class="label">'+safe(label)+'</span>';
+    const words=b.querySelector('.words');if(words.innerHTML!==html)words.innerHTML=html;
+    const ic=b.querySelector('.icon');
+    if(key==='muziek'){const art=draw.musicLogo(states,ent);if(ic.dataset.art!==art){ic.innerHTML=art;ic.dataset.art=art}}
+    else ic.style.color=key==='verkeer'?draw.trafficColor(states,ent):'#ffcf76';
   }
 }
 // No automatic dimming: the dashboard always uses its full original colours.
-for(const surface of [card.installation,card.details]){
-  surface.requestUpdate=()=>render(true);
-  surface.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
-}
+installationDrawing.requestUpdate=()=>render(true);
+installationDrawing.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
 function interactionBusy(){
   return activePointers.size>0||Date.now()<resumeAt||$('modal').open||!!parentOverlay;
 }
 function syncAnimationState(){
-  for(const [key,root] of Object.entries(card)){
-    const paused=document.hidden||key!==current||interactionBusy();
-    if(root.classList.contains('animations-suspended')!==paused)suspendAnimations(root,paused);
-  }
+  const paused=document.hidden||interactionBusy();
+  if(installationDrawing.classList.contains('animations-suspended')!==paused)suspendAnimations(installationDrawing,paused);
 }
 function cancelRender(){
   clearTimeout(renderTimer);renderTimer=0;
@@ -131,25 +111,21 @@ window.addEventListener('focus',()=>{activePointers.clear();resumeAt=Date.now()+
 function updateClock(){
   if(document.hidden||interactionBusy())return;
   const time=clockFormat.format(new Date());
-  for(const node of card[current].querySelectorAll('[data-wp-clock],text[x="1537"][y="64"],text[x="1675"][y="140"]')){
+  for(const node of installationDrawing.querySelectorAll('[data-wp-clock],text[x="1537"][y="64"]')){
     if(node.textContent.trim()!==time)node.textContent=time;
   }
 }
 function render(force=false){
   if(document.hidden||!loaded)return;
-  // A page switch or zoom may explicitly need a drawing; regular polling
+  // A zoom may explicitly need a drawing; regular polling
   // never touches the heavy SVG during a gesture or while a popup is open.
   if(!force&&interactionBusy())return;
   cancelRender();
-  const page=card[current], scroll=$(current+'-scroll'), x=scroll.scrollLeft;
+  const page=installationDrawing, scroll=$('installation-scroll'), x=scroll.scrollLeft;
   const started=performance.now();
   try{
-    const html=draw[current].call(page,states,hass);
+    const html=draw.installation.call(page,states,hass);
     patchMarkup(page,html);
-    if(current==='details'){
-      const svg=page.querySelector('svg');
-      if(svg){const r=svg.getBoundingClientRect();$('details-quickbar').style.width=r.width+'px';$('details-quickbar').style.height=r.height+'px';}
-    }
     if(Math.abs(scroll.scrollLeft-x)>1)scroll.scrollLeft=x;
     // Newly inserted SVGs must also respect the paused state.
     if(document.hidden||interactionBusy())suspendAnimations(page,true);

@@ -309,5 +309,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.0.5 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.0.6 - Ingress op 8099")
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()
