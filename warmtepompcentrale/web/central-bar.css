@@ -1,14 +1,21 @@
-/* Identical quickbar in Woning-, Warmtepomp- and Energiecentrale. */
-.central-quickbar{box-sizing:border-box;width:calc(96.65vw - 16px);max-width:100%;margin:5px auto 0;border:1px solid #52758b;border-radius:15px;padding:6px clamp(4px,1.8vw,30px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1vw,17px);background:radial-gradient(ellipse at 50% 100%,rgba(24,118,184,.22),transparent 72%),linear-gradient(180deg,#133044,#091c29 48%,#0a1e2d);box-shadow:inset 0 1px 1px #aae1ff29,inset 0 -2px 6px #127aca21;font-family:Arial,sans-serif}
-.central-quickbar .central-quick-btn{box-sizing:border-box;min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;text-align:center;border-radius:12px;box-shadow:inset 0 1px 1px #93ddff4d,inset 0 -3px 8px #1b9cf65c,0 0 8px #1371be2e;padding:3px 6px;height:47px;background:radial-gradient(ellipse at 50% 105%,#1996ee52,transparent 75%),linear-gradient(180deg,#123b57,#0a1d2b 48%,#0c2940 85%,#154668);border:1px solid #397492;color:#eaf3ff;font:inherit;cursor:pointer;touch-action:manipulation}
+/* Uniform luminous tiles, styled like the Energiecentrale measurement cards. */
+.central-quickbar{box-sizing:border-box;width:calc(100vw - 24px);max-width:100%;margin:7px auto 0;border:0;border-radius:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(5px,.75vw,12px);background:transparent;font-family:Arial,sans-serif}
+.central-quickbar .central-quick-btn{--wave:#50d9ff;--glow:#0c9ad8;--base:#193c51;box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;min-width:0;display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;text-align:left;border-radius:11px;padding:10px 9px 14px;height:clamp(66px,6.1vw,80px);background:radial-gradient(ellipse at 50% 100%,#1d7bc470,transparent 58%),linear-gradient(170deg,var(--base),#091e2a 50%,#0b2333 79%,#123b51);border:1px solid #6b909e;box-shadow:inset 0 1px 2px #c0e8ff40,inset 0 -3px 8px #1675bb52;color:#eaf3ff;font:inherit;cursor:pointer;touch-action:manipulation}
+.central-quickbar .central-quick-btn:nth-child(1),.central-quickbar .central-quick-btn:nth-child(3){--wave:#ffca73;--glow:#f79820;--base:#353b41;background:radial-gradient(ellipse at 50% 100%,#d87b2360,transparent 57%),linear-gradient(170deg,#353b41,#14232b 48%,#182b33 79%,#5a3d24)}
+.central-quickbar .central-quick-btn:nth-child(6){--wave:#78f3a5;--glow:#18c65d;--base:#1a493e;background:radial-gradient(ellipse at 50% 100%,#1aaa5870,transparent 60%),linear-gradient(170deg,#1d4940,#092a28 48%,#0e322b 79%,#12533a)}
+/* Two static, softly glowing crests. No animation on the wall display. */
+.central-quickbar .central-quick-btn::before,.central-quickbar .central-quick-btn::after{content:"";position:absolute;pointer-events:none;left:-4%;right:-4%;bottom:0;height:19px;z-index:-1}
+.central-quickbar .central-quick-btn::before{background:var(--glow);clip-path:polygon(0% 57%,5% 62%,10% 70%,15% 76%,20% 79%,25% 77%,30% 71%,35% 64%,40% 53%,45% 43%,50% 33%,55% 26%,60% 22%,65% 23%,70% 27%,75% 34%,80% 42%,85% 47%,90% 44%,95% 35%,100% 23%,100% 100%,0% 100%);opacity:.86;filter:blur(4px)}
+.central-quickbar .central-quick-btn::after{background:var(--wave);clip-path:polygon(0% 55%,5% 60%,10% 68%,15% 74%,20% 77%,25% 75%,30% 69%,35% 62%,40% 51%,45% 41%,50% 31%,55% 24%,60% 20%,65% 21%,70% 25%,75% 32%,80% 40%,85% 45%,90% 42%,95% 33%,100% 21%,100% 32%,95% 44%,90% 53%,85% 56%,80% 51%,75% 43%,70% 36%,65% 32%,60% 31%,55% 35%,50% 42%,45% 52%,40% 62%,35% 73%,30% 80%,25% 86%,20% 88%,15% 85%,10% 79%,5% 71%,0% 66%);filter:drop-shadow(0 0 3px var(--wave))}
 .central-quickbar .central-icon{width:32px;height:32px;display:grid;place-items:center;overflow:hidden}
 .central-quickbar .central-icon svg{width:25px;height:25px;fill:currentColor;filter:drop-shadow(0 0 4px currentColor)}
-.central-quickbar .central-words{min-width:0}
-.central-quickbar .central-name,.central-quickbar .central-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
-.central-quickbar .central-name{color:#dceafa;font-size:clamp(11px,1.24vw,16px)}
-.central-quickbar .central-label{color:#a1d7ff;font-size:clamp(9px,.8vw,11px);font-weight:bold}
+.central-quickbar .central-words{min-width:0;padding-top:1px}
+.central-quickbar .central-name,.central-quickbar .central-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.central-quickbar .central-name{color:#eef8ff;font-size:clamp(11px,1.35vw,17px);font-weight:600}
+.central-quickbar .central-label{color:var(--wave);font-size:clamp(10px,1vw,14px);font-weight:700;margin-top:3px}
 .central-quickbar .central-quick-btn:focus-visible{outline:2px solid #9de9ff;outline-offset:2px}
-@media(max-width:850px){.central-quickbar{width:calc(100vw - 16px);grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;gap:5px}.central-quickbar .central-quick-btn{grid-template-columns:27px minmax(0,1fr);height:44px;padding:3px}.central-quickbar .central-icon{width:24px}.central-quickbar .central-icon svg{width:22px;height:22px}}
+.central-quickbar .central-quick-btn:active{border-color:var(--wave)}
+@media(max-width:850px){.central-quickbar{width:calc(100vw - 12px);grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.central-quickbar .central-quick-btn{grid-template-columns:26px minmax(0,1fr);height:59px;padding:6px 5px 12px}.central-quickbar .central-icon{width:24px}.central-quickbar .central-icon svg{width:22px;height:22px}.central-quickbar .central-name{font-size:12px}.central-quickbar .central-label{font-size:10px}}
 dialog.central-popup{box-sizing:border-box;border:0;padding:0;background:transparent;box-shadow:none;width:min(96vw,800px);max-width:96vw;height:min(88vh,820px);max-height:88vh;overflow:hidden}
 dialog.central-popup::backdrop{background:#0009}
 .central-popup-panel{position:relative;width:100%;height:100%;display:grid;place-items:center}
@@ -16,4 +23,4 @@ dialog.central-popup::backdrop{background:#0009}
 .central-popup-close{position:absolute;top:8px;right:8px;z-index:2;background:#16384a;color:#fff;border:1px solid #649cb4;border-radius:8px;font-size:26px;padding:3px 12px;cursor:pointer}
 .central-embed-status{color:#dceafa;background:#132936;padding:10px 15px;border-radius:8px;text-align:center;margin:0}
 .central-popup [hidden],.central-boiler-frame[hidden],.central-embed-status[hidden]{display:none!important}
-.central-boiler-frame{display:block;width:100%;height:320px;max-height:50vh;border:0;background:#0a1623;border-radius:8px}
+.central-boiler-frame{display:block;width:100%;height:320px;max-height:50vh;border:0;background:transparent;border-radius:8px}
