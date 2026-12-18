@@ -12,9 +12,9 @@ function findCentralPath(slug,explicit){
   return null;
 }
 function goCentral(slug,explicit){const path=findCentralPath(slug,explicit);if(!path)return false;try{window.top.location.href=path;return true}catch{return false}}
-let energyLink=null;
+let energyLink=null,woningLink=null;
 
-const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
+const PLAYER='media_player.wp_role_sonos', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
 let entityMap={};
 const actualEntity=id=>Object.prototype.hasOwnProperty.call(entityMap,id)?entityMap[id]:id;
@@ -74,15 +74,16 @@ async function service(domain,action,entity,data={}){
 const icons={
  verkeer:'<svg viewBox="0 0 24 24"><path d="M7 2h3L8 9h3v3H7L4 22H0L7 2zm7 0h3l7 20h-4l-3-10h-4V9h3l-2-7z"/></svg>',
  muziek:'<svg viewBox="0 0 24 24"><path d="M9 3v13.5A3.5 3.5 0 1 1 7 13.3V5l14-3v12.5a3.5 3.5 0 1 1-2-3.2V4z"/></svg>',
- woonkamerlicht:'<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-5 12c.5.5 1 1.5 1 2.5V18h8v-1.5c0-1 .5-2 1-2.5a7 7 0 0 0-5-12zm0 2a5 5 0 0 1 3.6 8.5c-.9.9-1.6 2.3-1.6 3.5h-4c0-1.2-.7-2.6-1.6-3.5A5 5 0 0 1 12 4zM9 19h6v2H9zm1 3h4v1h-4z"/></svg>'
+ woning:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 11h3v10h6v-6h4v6h6V11h3L12 2z"/></svg>'
 };
-for(const key of ['verkeer','muziek','woonkamerlicht']){
+for(const key of ['verkeer','muziek']){
   const b=document.createElement('button');b.type='button';b.id='main-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
   b.onclick=()=>openQuick(key);$('quickbar').append(b);
 }
+const woningButton=document.createElement('button');woningButton.type='button';woningButton.id='main-woning';woningButton.className='quick-btn woning-link';woningButton.innerHTML='<span class="icon">'+icons.woning+'</span><span class="words"><span class="name">Woning</span><span class="label">Terug naar Woningcentrale</span></span>';woningButton.onclick=()=>{if(!goCentral('woningcentrale',woningLink))toast('Vul het lokale pad naar Woningcentrale in bij de add-onconfiguratie (link_woning), of schakel Woningcentrale in de HA-zijbalk in.');};$('quickbar').append(woningButton);
 const energyButton=document.createElement('button');energyButton.type='button';energyButton.id='main-elektra';energyButton.className='quick-btn energy-link';energyButton.innerHTML='<span class="icon" aria-hidden="true">⚡</span><span class="words"><span class="name">Elektra</span><span class="label">Energiecentrale</span></span>';energyButton.onclick=()=>{if(!goCentral('energiecentrale',energyLink))toast('Vul het lokale pad naar Energiecentrale in bij de add-onconfiguratie (link_energie), of schakel de centrale in de HA-zijbalk in.');};$('quickbar').append(energyButton);
 function refreshQuick(){
-  for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER],['woonkamerlicht','Verlichting woonkamer',LIGHT]]){
+  for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER]]){
     const b=$('main-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
     const html=(key==='muziek'?'':'<span class="name">'+safe(name)+'</span>')+'<span class="label">'+safe(label)+'</span>';
     const words=b.querySelector('.words');if(words.innerHTML!==html)words.innerHTML=html;
@@ -182,7 +183,7 @@ async function poll(){
     for(const id of Object.keys(states))if(!(id in data.states))delete states[id];
     Object.assign(states,data.states);
     entityMap=data.entity_map||{};
-    energyLink=data.link_energie||null;
+    energyLink=data.link_energie||null;woningLink=data.link_woning||null;
     applyDisplayMode(data.display_mode||'auto');
     // Ignore transport timestamps that change when values stay identical.
     // Last-changed and attributes still matter to durations, thermostat and history.
@@ -330,9 +331,8 @@ function browserModMoreInfo(entity){
 }
 async function openQuick(key){
   // The earlier detached HA tiles did not provide working controls.
-  // Light and music now always use the add-on's own live controls.
+  // Music uses the add-on's own live controls.
   if(key==='muziek')return music();
-  if(key==='woonkamerlicht')return lights();
   // For the original TomTom map use a real Browser Mod dialog, never
   // a manually appended TomTom card outside the HA popup context.
   if(browserModPopup(popupConfig.verkeer||trafficPopup))return;
@@ -625,27 +625,6 @@ function music(){
     volume.update(a.volume_level==null?null:Math.round(a.volume_level*100),!ok);
     mute.textContent=a.is_volume_muted?'🔇 Geluid aan':'🔊 Geluid uit';
     setActive(mute,!!a.is_volume_muted);mute.hidden=typeof a.is_volume_muted!=='boolean';
-  };
-  modalRefresh=update;update();
-}
-function lights(){
-  const p=showModal('Woonkamerverlichting');
-  const status=line(p,'Woonkamerlicht','big');
-  const controls=document.createElement('div');controls.className='controls light-controls';
-  const on=button('💡 Aan',()=>service('light','turn_on',LIGHT)),off=button('Uit',()=>service('light','turn_off',LIGHT));
-  controls.append(on,off);p.append(controls);
-  const a=states[LIGHT]?.attributes||{};
-  const bright=liveRange(p,'Helderheid %',1,100,Math.max(1,Math.round((a.brightness??128)/255*100)),v=>service('light','turn_on',LIGHT,{brightness_pct:v}));
-  const hasKelvin=Number.isFinite(a.min_color_temp_kelvin)&&Number.isFinite(a.max_color_temp_kelvin);
-  const temp=hasKelvin?liveRange(p,'Kleurtemperatuur K',a.min_color_temp_kelvin,a.max_color_temp_kelvin,a.color_temp_kelvin||a.min_color_temp_kelvin,v=>service('light','turn_on',LIGHT,{color_temp_kelvin:v})):null;
-  const update=()=>{
-    const s=states[LIGHT],attrs=s?.attributes||{},ok=entityAvailable(s),isOn=s?.state==='on';
-    const percent=attrs.brightness==null?null:Math.max(1,Math.round(attrs.brightness/255*100));
-    status.textContent=ok?(isOn?'Aan'+(percent!=null?' · '+percent+'%':''):'Uit'):'Woonkamerlicht niet beschikbaar';
-    setActive(on,isOn);setActive(off,ok&&!isOn);on.disabled=off.disabled=!ok;
-    bright.wrap.hidden=!(attrs.brightness!=null||(attrs.supported_color_modes||[]).some(x=>x!=='onoff'&&x!=='unknown'));
-    bright.update(percent,!ok);
-    if(temp)temp.update(attrs.color_temp_kelvin,!ok);
   };
   modalRefresh=update;update();
 }
