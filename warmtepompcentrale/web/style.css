@@ -87,3 +87,13 @@ dialog.thermostat-dialog{max-width:min(810px,96vw);background:linear-gradient(18
 .energy-link .icon{color:#ffd090;font-size:26px}
 
 .woning-link .icon{color:#8edfff}
+
+#central-boiler-view{display:none}
+html.central-popup-mode,html.central-popup-mode body{background:transparent}
+html.central-popup-mode #dashboard,html.central-popup-mode #connection{display:none}
+html.central-popup-mode #modal{max-width:96vw;max-height:97vh}
+html.central-popup-mode #modal-content{max-height:82vh}
+html.central-popup-mode #modal::backdrop{background:transparent}
+html.central-boiler-mode,html.central-boiler-mode body{width:100%;height:100%;margin:0;overflow:hidden;background:#0a1623}
+html.central-boiler-mode #dashboard,html.central-boiler-mode #connection{display:none}
+html.central-boiler-mode #central-boiler-view{display:block;width:100%;height:100%;overflow:hidden}
