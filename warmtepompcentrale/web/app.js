@@ -1,20 +1,15 @@
+import {mountQuickbar} from './central-bar.js?v=1';
 import {buildThermostat,roomTitle} from './thermostat.js?v=1.1.0';
 import {patchMarkup,suspendAnimations} from './patch.js?v=1.1.0';
 import * as draw from './drawing.js?v=1.1.0';
 const $=id=>document.getElementById(id);
-function findCentralPath(slug,explicit){
-  if(typeof explicit==='string'&&/^\/[a-zA-Z0-9_./-]+$/.test(explicit)&&!explicit.includes('//')&&!explicit.includes('..'))return explicit;
-  try{
-    const ha=window.top.document.querySelector('home-assistant')?.hass;
-    const matches=Object.entries(ha?.panels||{}).filter(([key,p])=>[key,p?.url_path,p?.config?.addon].some(v=>typeof v==='string'&&(v===slug||v.endsWith('_'+slug))));
-    if(matches.length===1){const [key,p]=matches[0];const path=p.url_path||key;if(/^[a-zA-Z0-9_-]+$/.test(path))return '/'+path;}
-  }catch{}
-  return null;
-}
-function goCentral(slug,explicit){const path=findCentralPath(slug,explicit);if(!path)return false;try{window.top.location.href=path;return true}catch{return false}}
+const popupKey=new URLSearchParams(location.search).get('central_popup');
+const embeddedPopup=window.parent!==window&&['verkeer','muziek','verlichting','boiler'].includes(popupKey);
+if(embeddedPopup)document.documentElement.classList.add(popupKey==='boiler'?'central-boiler-mode':'central-popup-mode');
+function notifyPopup(type){if(embeddedPopup)window.parent.postMessage({type,key:popupKey},location.origin)}
 let energyLink=null,woningLink=null;
 
-const PLAYER='media_player.wp_role_sonos', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
+const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
 let entityMap={};
 const actualEntity=id=>Object.prototype.hasOwnProperty.call(entityMap,id)?entityMap[id]:id;
@@ -71,27 +66,8 @@ async function service(domain,action,entity,data={}){
   try{await api('service',{method:'POST',headers:{'Content-Type':'application/json','X-WP-Request':'1'},body:JSON.stringify({domain,service:action,entity,data})});toast('Bediening verstuurd');await poll();return true}
   catch(e){toast(e.message);return false}
 }
-const icons={
- verkeer:'<svg viewBox="0 0 24 24"><path d="M7 2h3L8 9h3v3H7L4 22H0L7 2zm7 0h3l7 20h-4l-3-10h-4V9h3l-2-7z"/></svg>',
- muziek:'<svg viewBox="0 0 24 24"><path d="M9 3v13.5A3.5 3.5 0 1 1 7 13.3V5l14-3v12.5a3.5 3.5 0 1 1-2-3.2V4z"/></svg>',
- woning:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 11h3v10h6v-6h4v6h6V11h3L12 2z"/></svg>'
-};
-for(const key of ['verkeer','muziek']){
-  const b=document.createElement('button');b.type='button';b.id='main-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
-  b.onclick=()=>openQuick(key);$('quickbar').append(b);
-}
-const woningButton=document.createElement('button');woningButton.type='button';woningButton.id='main-woning';woningButton.className='quick-btn woning-link';woningButton.innerHTML='<span class="icon">'+icons.woning+'</span><span class="words"><span class="name">Woning</span><span class="label">Terug naar Woningcentrale</span></span>';woningButton.onclick=()=>{if(!goCentral('woningcentrale',woningLink))toast('Vul het lokale pad naar Woningcentrale in bij de add-onconfiguratie (link_woning), of schakel Woningcentrale in de HA-zijbalk in.');};$('quickbar').append(woningButton);
-const energyButton=document.createElement('button');energyButton.type='button';energyButton.id='main-elektra';energyButton.className='quick-btn energy-link';energyButton.innerHTML='<span class="icon" aria-hidden="true">⚡</span><span class="words"><span class="name">Elektra</span><span class="label">Energiecentrale</span></span>';energyButton.onclick=()=>{if(!goCentral('energiecentrale',energyLink))toast('Vul het lokale pad naar Energiecentrale in bij de add-onconfiguratie (link_energie), of schakel de centrale in de HA-zijbalk in.');};$('quickbar').append(energyButton);
-function refreshQuick(){
-  for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER]]){
-    const b=$('main-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
-    const html=(key==='muziek'?'':'<span class="name">'+safe(name)+'</span>')+'<span class="label">'+safe(label)+'</span>';
-    const words=b.querySelector('.words');if(words.innerHTML!==html)words.innerHTML=html;
-    const ic=b.querySelector('.icon');
-    if(key==='muziek'){const art=draw.musicLogo(states,ent);if(ic.dataset.art!==art){ic.innerHTML=art;ic.dataset.art=art}}
-    else ic.style.color=key==='verkeer'?draw.trafficColor(states,ent):'#ffcf76';
-  }
-}
+const sharedBar=embeddedPopup?null:mountQuickbar($('quickbar'),{current:'warmtepompcentrale',localStates:true,getLink:key=>key==='woningcentrale'?woningLink:key==='energiecentrale'?energyLink:null,onAction:key=>openQuick(key),onError:toast});
+function refreshQuick(){sharedBar?.update(connected?states:{})}
 // No automatic dimming: the dashboard always uses its full original colours.
 installationDrawing.requestUpdate=()=>render(true);
 installationDrawing.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
@@ -112,7 +88,7 @@ function cancelRender(){
   }
 }
 function scheduleRender(){
-  if(!loaded||document.hidden||interactionBusy()||renderTimer||idleRender!==null)return;
+  if(embeddedPopup||!loaded||document.hidden||interactionBusy()||renderTimer||idleRender!==null)return;
   // When nothing visible has changed, redraw at most once a minute for
   // weather, elapsed durations and trends. The independent clock still runs.
   const period=lightMode&&lastRenderedSignature===stateSignature?60000:renderInterval;
@@ -141,13 +117,13 @@ for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{
 window.addEventListener('blur',()=>{activePointers.clear();resumeAt=Date.now()+750;resumeDrawing()});
 window.addEventListener('focus',()=>{activePointers.clear();resumeAt=Date.now()+750;resumeDrawing()});
 function updateClock(){
-  if(document.hidden||interactionBusy())return;
+  if(embeddedPopup||document.hidden||interactionBusy())return;
   const time=clockFormat.format(new Date());
   if(!clockNode||!clockNode.isConnected)clockNode=installationDrawing.querySelector('[data-wp-clock],text[x="1537"][y="64"]');
   if(clockNode&&clockNode.textContent.trim()!==time)clockNode.textContent=time;
 }
 function render(force=false){
-  if(document.hidden||!loaded)return;
+  if(embeddedPopup||document.hidden||!loaded)return;
   // A zoom may explicitly need a drawing; regular polling
   // never touches the heavy SVG during a gesture or while a popup is open.
   if(!force&&interactionBusy())return;
@@ -176,6 +152,27 @@ function render(force=false){
     }
   }
 }
+
+// Read-only crop of the original warmtepomp 3D boiler: identical values and shower estimate.
+let lastBoilerSignature;
+function renderBoiler(){
+ const host=$('central-boiler-view');if(!host)return;
+ const data=connected?states:{};
+ const sig=JSON.stringify(['sensor.wp_role_regeling_pt1000_1','sensor.wp_role_daikin_boilertemperatuur'].map(id=>data[id]?.state));
+ if(sig===lastBoilerSignature)return;lastBoilerSignature=sig;
+ try{
+  host.__wpLightMode=true;host.__wpStatic=true;
+  const template=document.createElement('template');template.innerHTML=draw.installation.call(host,data,hass);
+  const svg=template.content.querySelector('svg');
+  if(!svg)throw Error('Geen boilerafbeelding');
+  svg.setAttribute('viewBox','75 135 250 480');
+  svg.setAttribute('style','display:block;width:100%;height:100%;min-width:0;background:#0a1623;pointer-events:none');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label','Boiler met geschatte resterende douchetijd');
+  svg.querySelectorAll('animate,animateMotion,animateTransform,set').forEach(n=>n.remove());
+  host.replaceChildren(svg);
+ }catch(e){host.textContent='Boilergegevens niet beschikbaar';lastBoilerSignature=undefined}
+}
+
 async function poll(){
   if(polling)return;polling=true;
   try{
@@ -187,7 +184,7 @@ async function poll(){
     applyDisplayMode(data.display_mode||'auto');
     // Ignore transport timestamps that change when values stay identical.
     // Last-changed and attributes still matter to durations, thermostat and history.
-    if(lightMode){
+    if(!embeddedPopup&&lightMode){
       const nextSignature=JSON.stringify(Object.keys(states).sort().map(id=>{
         const s=states[id];return [id,s.state,s.last_changed,s.attributes];
       }));
@@ -198,15 +195,18 @@ async function poll(){
     if($('connection').textContent!==status)$('connection').textContent=status;
     $('connection').classList.toggle('off',!connected);
     if(!document.hidden){
-      if(first&&!interactionBusy())render(true);else scheduleRender();
+      if(embeddedPopup&&popupKey==='boiler')renderBoiler();
+      if(!embeddedPopup){if(first&&!interactionBusy())render(true);else scheduleRender();}
       if(!interactionBusy())refreshQuick();
       if(modalRefresh&&$('modal').open&&!activePointers.size&&Date.now()>=resumeAt)modalRefresh();
     }
-  }catch(e){connected=false;if(modalRefresh&&$('modal').open&&!activePointers.size)modalRefresh();$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off')}
+  }catch(e){connected=false;if(embeddedPopup&&popupKey==='boiler')renderBoiler();if(modalRefresh&&$('modal').open&&!activePointers.size)modalRefresh();$('connection').textContent='● Verbinding verbroken';$('connection').classList.add('off')}
   finally{polling=false}
 }
-fetch('./popups.json').then(r=>r.json()).then(data=>popupConfig=data).catch(()=>{});
-poll();setInterval(()=>{if(!document.hidden)poll()},POLL_MS);
+const popupConfigReady=fetch('./popups.json').then(r=>r.json()).then(data=>popupConfig=data).catch(()=>{});
+const initialPoll=poll();
+if(embeddedPopup&&popupKey!=='boiler')Promise.all([popupConfigReady,initialPoll]).then(()=>{notifyPopup('central-popup-ready');openQuick(popupKey)});
+if(embeddedPopup&&popupKey==='boiler')notifyPopup('central-popup-ready');setInterval(()=>{if(!document.hidden)poll()},POLL_MS);
 setInterval(updateClock,1000);
 document.addEventListener('visibilitychange',()=>{
   cancelRender();
@@ -221,9 +221,9 @@ let resizeTimer=0;window.addEventListener('resize',()=>{
 });
 function homeAssistant(){
   try{
-    if(parent===window)return null;
-    const root=parent.document.querySelector('home-assistant');
-    return root?.hass?{root,win:parent,doc:parent.document,hass:root.hass}:null;
+    if(window.top===window)return null;
+    const root=window.top.document.querySelector('home-assistant');
+    return root?.hass?{root,win:window.top,doc:window.top.document,hass:root.hass}:null;
   }catch{return null}
 }
 function nativeMoreInfo(id){
@@ -287,7 +287,7 @@ function showModal(title){
 }
 $('close').onclick=()=>$('modal').close();
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').close()});
-$('modal').addEventListener('close',()=>{modalGeneration++;modalRefresh=null;resumeDrawing()});
+$('modal').addEventListener('close',()=>{modalGeneration++;modalRefresh=null;resumeDrawing();notifyPopup('central-popup-close')});
 function button(text,handler,active=false){
   const b=document.createElement('button');b.className='control'+(active?' active':'');b.textContent=text;b.onclick=handler;return b
 }
@@ -333,9 +333,10 @@ async function openQuick(key){
   // The earlier detached HA tiles did not provide working controls.
   // Music uses the add-on's own live controls.
   if(key==='muziek')return music();
+  if(key==='verlichting')return lights();
   // For the original TomTom map use a real Browser Mod dialog, never
   // a manually appended TomTom card outside the HA popup context.
-  if(browserModPopup(popupConfig.verkeer||trafficPopup))return;
+  if(browserModPopup(popupConfig.verkeer||trafficPopup)){notifyPopup('central-popup-close');return;}
   return traffic();
 }
 function traffic(){
@@ -345,7 +346,7 @@ function traffic(){
   const controls=document.createElement('div');controls.className='controls';
   controls.append(button('Volledige TomTom-kaart',async()=>{
     if(browserModPopup(popupConfig.verkeer||trafficPopup)){ $('modal').close();return }
-    if(await nativeCardPopup(popupConfig.verkeer||trafficPopup)){$('modal').close();return}
+    if(await nativeCardPopup(popupConfig.verkeer||trafficPopup)){if(!embeddedPopup)$('modal').close();return}
     toast('De geïnstalleerde TomTom-kaart kan niet worden geopend');
   }));
   controls.append(button('Verkeerssensor',()=>{if(nativeMoreInfo(TRAFFIC)){$('modal').close()}else openEntity(TRAFFIC,true)}));p.append(controls);
@@ -625,6 +626,27 @@ function music(){
     volume.update(a.volume_level==null?null:Math.round(a.volume_level*100),!ok);
     mute.textContent=a.is_volume_muted?'🔇 Geluid aan':'🔊 Geluid uit';
     setActive(mute,!!a.is_volume_muted);mute.hidden=typeof a.is_volume_muted!=='boolean';
+  };
+  modalRefresh=update;update();
+}
+function lights(){
+  const p=showModal('Woonkamerverlichting');
+  const status=line(p,'Woonkamerlicht','big');
+  const controls=document.createElement('div');controls.className='controls light-controls';
+  const on=button('💡 Aan',()=>service('light','turn_on',LIGHT)),off=button('Uit',()=>service('light','turn_off',LIGHT));
+  controls.append(on,off);p.append(controls);
+  const a=states[LIGHT]?.attributes||{};
+  const bright=liveRange(p,'Helderheid %',1,100,Math.max(1,Math.round((a.brightness??128)/255*100)),v=>service('light','turn_on',LIGHT,{brightness_pct:v}));
+  const hasKelvin=Number.isFinite(a.min_color_temp_kelvin)&&Number.isFinite(a.max_color_temp_kelvin);
+  const temp=hasKelvin?liveRange(p,'Kleurtemperatuur K',a.min_color_temp_kelvin,a.max_color_temp_kelvin,a.color_temp_kelvin||a.min_color_temp_kelvin,v=>service('light','turn_on',LIGHT,{color_temp_kelvin:v})):null;
+  const update=()=>{
+    const s=states[LIGHT],attrs=s?.attributes||{},ok=entityAvailable(s),isOn=s?.state==='on';
+    const percent=attrs.brightness==null?null:Math.max(1,Math.round(attrs.brightness/255*100));
+    status.textContent=ok?(isOn?'Aan'+(percent!=null?' · '+percent+'%':''):'Uit'):'Woonkamerlicht niet beschikbaar';
+    setActive(on,isOn);setActive(off,ok&&!isOn);on.disabled=off.disabled=!ok;
+    bright.wrap.hidden=!(attrs.brightness!=null||(attrs.supported_color_modes||[]).some(x=>x!=='onoff'&&x!=='unknown'));
+    bright.update(percent,!ok);
+    if(temp)temp.update(attrs.color_temp_kelvin,!ok);
   };
   modalRefresh=update;update();
 }
