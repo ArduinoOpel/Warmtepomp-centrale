@@ -76,6 +76,7 @@ def load_entity_map(path=None):
 ENTITY_MAP = load_entity_map()
 DISPLAY_MODE = read_options().get("weergave", "auto")
 LINK_ENERGIE = read_options().get("link_energie", "auto")
+LINK_WONING = read_options().get("link_woning", "auto")
 if DISPLAY_MODE not in ("auto", "licht", "statisch", "volledig"):
     DISPLAY_MODE = "auto"
 LIVE_ENTITY_MAP = dict(ENTITY_MAP)
@@ -169,7 +170,7 @@ def states():
                 result.pop(role, None)
                 entity_map[role] = None
             result.update(STATISTICS.snapshot())
-        return {"states": result, "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": entity_map, "display_mode": DISPLAY_MODE, "link_energie": LINK_ENERGIE}
+        return {"states": result, "updated": CACHE["updated"], "online": CACHE["online"], "entity_map": entity_map, "display_mode": DISPLAY_MODE, "link_energie": LINK_ENERGIE, "link_woning": LINK_WONING}
 
 def forecast(entity, kind):
     if not allowed_entity(entity) or not entity.startswith("weather.") or kind not in ("daily", "hourly"):
