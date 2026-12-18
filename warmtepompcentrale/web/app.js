@@ -2,6 +2,18 @@ import {buildThermostat,roomTitle} from './thermostat.js?v=1.1.0';
 import {patchMarkup,suspendAnimations} from './patch.js?v=1.1.0';
 import * as draw from './drawing.js?v=1.1.0';
 const $=id=>document.getElementById(id);
+function findCentralPath(slug,explicit){
+  if(typeof explicit==='string'&&/^\/[a-zA-Z0-9_./-]+$/.test(explicit)&&!explicit.includes('//')&&!explicit.includes('..'))return explicit;
+  try{
+    const ha=window.top.document.querySelector('home-assistant')?.hass;
+    const matches=Object.entries(ha?.panels||{}).filter(([key,p])=>[key,p?.url_path,p?.config?.addon].some(v=>typeof v==='string'&&(v===slug||v.endsWith('_'+slug))));
+    if(matches.length===1){const [key,p]=matches[0];const path=p.url_path||key;if(/^[a-zA-Z0-9_-]+$/.test(path))return '/'+path;}
+  }catch{}
+  return null;
+}
+function goCentral(slug,explicit){const path=findCentralPath(slug,explicit);if(!path)return false;try{window.top.location.href=path;return true}catch{return false}}
+let energyLink=null;
+
 const PLAYER='media_player.wp_role_sonos', LIGHT='light.wp_role_room_light', TRAFFIC='sensor.wp_role_traffic_verkeersvertraging';
 const states={};
 let entityMap={};
@@ -68,6 +80,7 @@ for(const key of ['verkeer','muziek','woonkamerlicht']){
   const b=document.createElement('button');b.type='button';b.id='main-'+key;b.className='quick-btn '+(key==='muziek'?'music':'');b.innerHTML='<span class="icon">'+icons[key]+'</span><span class="words"></span>';
   b.onclick=()=>openQuick(key);$('quickbar').append(b);
 }
+const energyButton=document.createElement('button');energyButton.type='button';energyButton.id='main-elektra';energyButton.className='quick-btn energy-link';energyButton.innerHTML='<span class="icon" aria-hidden="true">⚡</span><span class="words"><span class="name">Elektra</span><span class="label">Energiecentrale</span></span>';energyButton.onclick=()=>{if(!goCentral('energiecentrale',energyLink))toast('Vul het lokale pad naar Energiecentrale in bij de add-onconfiguratie (link_energie), of schakel de centrale in de HA-zijbalk in.');};$('quickbar').append(energyButton);
 function refreshQuick(){
   for(const [key,name,id] of [['verkeer','Verkeer A17',TRAFFIC],['muziek','Muziek',PLAYER],['woonkamerlicht','Verlichting woonkamer',LIGHT]]){
     const b=$('main-'+key), ent=states[id], label=draw[key+'Label'](states,ent);
@@ -169,6 +182,7 @@ async function poll(){
     for(const id of Object.keys(states))if(!(id in data.states))delete states[id];
     Object.assign(states,data.states);
     entityMap=data.entity_map||{};
+    energyLink=data.link_energie||null;
     applyDisplayMode(data.display_mode||'auto');
     // Ignore transport timestamps that change when values stay identical.
     // Last-changed and attributes still matter to durations, thermostat and history.
