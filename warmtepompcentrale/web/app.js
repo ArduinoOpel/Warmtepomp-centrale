@@ -67,7 +67,12 @@ async function service(domain,action,entity,data={}){
   catch(e){toast(e.message);return false}
 }
 const sharedBar=embeddedPopup?null:mountQuickbar($('quickbar'),{current:'warmtepompcentrale',localStates:true,getLink:key=>key==='woningcentrale'?woningLink:key==='energiecentrale'?energyLink:null,onAction:key=>openQuick(key),onError:toast});
-function refreshQuick(){sharedBar?.update(connected?states:{})}
+const mobileThermostats=[];
+if(!embeddedPopup){for(const [key,label] of [['woonkamer','Woonkamer'],['badkamer','Badkamer'],['toilet','Toilet'],['zolder','Zolder'],['slaapkamer_1','Slaapkamer 1'],['slaapkamer_2','Slaapkamer 2'],['slaapkamer_3','Slaapkamer 3']]){
+ const id='climate.wp_role_room_'+key, button=document.createElement('button'), title=document.createElement('span'), value=document.createElement('strong');
+ button.type='button';title.textContent=label;value.textContent='— °C';button.append(title,value);button.onclick=()=>openThermostat(id);$('mobile-thermostats').append(button);mobileThermostats.push({id,value});
+}}
+function refreshQuick(){sharedBar?.update(connected?states:{});for(const {id,value} of mobileThermostats){const n=states[id]?.attributes?.current_temperature;const next=connected&&typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('nl-NL',{minimumFractionDigits:1,maximumFractionDigits:1})+' °C':'— °C';if(value.textContent!==next)value.textContent=next;}}
 // No automatic dimming: the dashboard always uses its full original colours.
 installationDrawing.requestUpdate=()=>render(true);
 installationDrawing.addEventListener('hass-more-info',e=>openEntity(e.detail.entityId));
