@@ -85,3 +85,5 @@ dialog.thermostat-dialog{max-width:min(810px,96vw);background:linear-gradient(18
 @media(max-height:550px) and (min-width:471px){.th-dial{width:126px;height:126px}.th-face{width:112px;height:112px;gap:5px}.th-value{font-size:24px}.th-target{gap:5px}.th-card{padding:8px}.th-panel{gap:8px}}
 
 .energy-link .icon{color:#ffd090;font-size:26px}
+
+.woning-link .icon{color:#8edfff}
