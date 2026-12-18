@@ -4,7 +4,7 @@ const options=[
  ['muziek','Muziek','Muziek','M9 3v13.5A3.5 3.5 0 1 1 7 13.3V5l14-3v12.5a3.5 3.5 0 1 1-2-3.2V4z','#8edfff'],
  ['verlichting','Verlichting','Woonkamer','M12 2a7 7 0 0 0-5 12c.5.5 1 1.5 1 2.5V18h8v-1.5c0-1 .5-2 1-2.5a7 7 0 0 0-5-12zm0 2a5 5 0 0 1 3.6 8.5c-.9.9-1.6 2.3-1.6 3.5h-4c0-1.2-.7-2.6-1.6-3.5A5 5 0 0 1 12 4zM9 19h6v2H9zm1 3h4v1h-4z','#ffcf76'],
  ['woningcentrale','Woning','Woningcentrale','M12 2 1 11h3v10h6v-6h4v6h6V11h3L12 2z','#8edfff'],
- ['warmtepompcentrale','Warmtepomp','Warmtepompcentrale','M3 3h18v18H3z M6 6v12h12V6z','#8edfff'],
+ ['warmtepompcentrale','Warmtepomp','Warmtepompcentrale','M2 4H22V19H2ZM4 6V17H20V6ZM10 7a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9ZM10 8.5a3 3 0 1 1 0 6a3 3 0 0 1 0-6ZM16 8H19V9.5H16ZM16 12H19V13.5H16ZM4 19H6V22H4ZM18 19H20V22H18Z','#8edfff'],
  ['energiecentrale','Elektra','Energiecentrale','M13 1 3 14h8l-1 9L21 10h-8z','#ffd090']
 ];
 function hass(){try{return window.top.document.querySelector('home-assistant')?.hass}catch{return null}}
