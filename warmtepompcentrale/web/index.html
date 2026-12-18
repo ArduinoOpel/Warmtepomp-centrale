@@ -4,16 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
 <title>Warmtepompcentrale</title>
-<link rel="stylesheet" href="./style.css?v=1.1.2">
-<script type="module" src="./app.js?v=1.1.2"></script>
+<link rel="stylesheet" href="./style.css?v=1.1.3">
+<link rel="stylesheet" href="./central-bar.css?v=1">
+<script type="module" src="./app.js?v=1.1.3"></script>
 </head>
 <body>
 <main id="dashboard">
 <section id="installation-page" class="page installation">
 <div id="installation-scroll" class="scroll"><div id="installation-drawing"></div></div>
-<div id="quickbar" class="quickbar"></div>
+<nav id="quickbar"></nav>
 </section>
 </main>
+<div id="central-boiler-view" aria-label="Boiler"></div>
 <div id="connection" class="connection" role="status">Verbinden…</div>
 <dialog id="modal"><header><h2 id="modal-title"></h2><button id="close" aria-label="Sluiten">×</button></header><div id="modal-feedback" role="status" hidden></div><div id="modal-content"></div></dialog>
 <div id="toast" role="status" hidden></div>
