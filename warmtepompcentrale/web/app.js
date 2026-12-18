@@ -1,4 +1,4 @@
-import {mountQuickbar} from './central-bar.js?v=1';
+import {mountQuickbar} from './central-bar.js?v=2';
 import {buildThermostat,roomTitle} from './thermostat.js?v=1.1.0';
 import {patchMarkup,suspendAnimations} from './patch.js?v=1.1.0';
 import * as draw from './drawing.js?v=1.1.0';
@@ -165,8 +165,16 @@ function renderBoiler(){
   const template=document.createElement('template');template.innerHTML=draw.installation.call(host,data,hass);
   const svg=template.content.querySelector('svg');
   if(!svg)throw Error('Geen boilerafbeelding');
-  svg.setAttribute('viewBox','75 135 250 480');
-  svg.setAttribute('style','display:block;width:100%;height:100%;min-width:0;background:#0a1623;pointer-events:none');
+  // Trace only the silhouette of the existing boiler artwork, not the pipes or room.
+  const ns='http://www.w3.org/2000/svg',defs=document.createElementNS(ns,'defs'),clip=document.createElementNS(ns,'clipPath'),outline=document.createElementNS(ns,'path'),group=document.createElementNS(ns,'g');
+  clip.setAttribute('id','isolated-boiler-silhouette');clip.setAttribute('clipPathUnits','userSpaceOnUse');
+  outline.setAttribute('d','M110 185 Q110 174 155 167 Q179 163 207 163 L207 159 L202 157 V151 Q202 145 217 145 Q232 145 232 151 V157 L226 159 V164 L241 167 V165 Q246 162 251 166 L252 170 Q280 176 280 187 L282 550 Q305 554 305 565 V582 Q301 596 195 596 Q84 596 84 581 V565 Q84 556 111 552 Z');
+  clip.append(outline);defs.append(clip);
+  group.setAttribute('clip-path','url(#isolated-boiler-silhouette)');
+  while(svg.firstChild)group.append(svg.firstChild);
+  svg.append(defs,group);
+  svg.setAttribute('viewBox','77 137 235 468');
+  svg.setAttribute('style','display:block;width:100%;height:100%;min-width:0;background:transparent;pointer-events:none');
   svg.setAttribute('role','img');svg.setAttribute('aria-label','Boiler met geschatte resterende douchetijd');
   svg.querySelectorAll('animate,animateMotion,animateTransform,set').forEach(n=>n.remove());
   host.replaceChildren(svg);
