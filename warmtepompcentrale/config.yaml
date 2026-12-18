@@ -1,5 +1,5 @@
 name: Warmtepompcentrale
-version: "1.1.1"
+version: "1.1.2"
 slug: warmtepompcentrale
 description: Complete 3D-warmtepompcentrale met live installatie en bediening.
 arch:
@@ -16,6 +16,7 @@ homeassistant_api: true
 
 options:
   link_energie: auto
+  link_woning: auto
   weergave: auto
   dagstatistieken:
     modus: intern
@@ -121,6 +122,7 @@ options:
     weather__thuis: "weather.thuis"
 schema:
   link_energie: str
+  link_woning: str
   weergave: 'list(auto|licht|statisch|volledig)'
   dagstatistieken:
     modus: 'list(intern|extern)'
