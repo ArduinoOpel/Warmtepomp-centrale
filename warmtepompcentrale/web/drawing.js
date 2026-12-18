@@ -1905,7 +1905,7 @@ ${t(927,48,headerStatusText,headerStatusText.length>27?16:19,'#e7f8f2',500)}
 ${t(1128,26,'Buiten nu',14,'#c9e0f0',500,'start')}
 ${t(1128,56,fmt(outside)+' °C',27,'#f1f7ff',600,'start')}
 <path d="M1233 16V67" stroke="#466479" opacity=".65"/>
-${weatherIcon(weatherCondition,1243,12,weatherRainLevel)}
+${weatherIcon(weatherCondition,1243,12)}
 ${t(1264,71,weatherLabel==='Geen weerdata'?'Geen data':weatherLabel,10,'#9cc5dd',500)}
 ${t(1296,24,'Morgen max.',13,'#c9e0f0',500,'start')}
 ${t(1296,50,fmt(weatherTomorrowHigh)+' °C',23,'#ffd7a1',600,'start')}
