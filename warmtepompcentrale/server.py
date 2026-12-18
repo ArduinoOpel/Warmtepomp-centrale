@@ -36,7 +36,7 @@ LOCK = threading.Lock()
 CACHE = {"states": {}, "updated": 0.0, "last_attempt": 0.0, "online": False}
 FORECAST = {}
 SPOTIFY_ACCOUNT = SpotifyAccount(os.environ.get("WP_SPOTIFY_ACCOUNT", "/data/spotify_account.json"))
-STATIC = {"index.html", "app.js", "thermostat.js", "patch.js", "drawing.js", "style.css", "popups.json"}
+STATIC = {"index.html", "app.js", "thermostat.js", "patch.js", "drawing.js", "style.css", "popups.json", "central-bar.js", "central-bar.css"}
 ENTITY_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z0-9_]+$")
 
 def read_options(path=None):
@@ -418,6 +418,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     logging.basicConfig(level=logging.INFO,format="%(asctime)s %(levelname)s %(message)s")
-    LOG.info("Warmtepompcentrale 1.1.0 - Ingress op 8099")
+    LOG.info("Warmtepompcentrale 1.1.3 - Ingress op 8099")
     STATISTICS.start()
     ThreadingHTTPServer(("0.0.0.0",8099),Handler).serve_forever()
